@@ -1,8 +1,8 @@
 """API Gateway do HelpDesk TI.
 
 É o único contêiner exposto para fora do Docker. Ele:
-- serve a tela (index.html, app.js, estilo.css);
-- encaminha cada rota para o serviço certo, olhando o começo do caminho;
+- encaminha cada rota de API para o serviço certo, olhando o começo do caminho;
+- encaminha o resto (a tela: index.html, app.js, estilo.css) para o contêiner frontend;
 - responde 503 com mensagem clara se o serviço estiver fora do ar;
 - usa um disjuntor (circuit breaker) para não ficar esperando por um serviço que caiu;
 - mostra em /saude quais serviços estão no ar;
@@ -15,25 +15,26 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse
 
 from comum.config import DOCS_ATIVA
 from comum.seguranca_http import CabecalhosDeSeguranca
 
 log = logging.getLogger("gateway")
-WEB = Path(__file__).parent / "web"
 
-# Nome de cada serviço e onde ele está (no Docker, pelo nome do contêiner)
+# Nome de cada serviço de API e onde ele está (no Docker, pelo nome do contêiner)
 SERVICOS = {
     "usuarios": ("Usuários", os.getenv("USUARIOS_URL", "http://localhost:8001")),
     "inventario": ("Inventário", os.getenv("INVENTARIO_URL", "http://localhost:8002")),
     "chamados": ("Chamados", os.getenv("CHAMADOS_URL", "http://localhost:8003")),
 }
+# O contêiner da tela (Nginx com os arquivos estáticos)
+FRONTEND = ("Tela", os.getenv("FRONTEND_URL", "http://localhost:8004"))
+DESTINOS = {**SERVICOS, "frontend": FRONTEND}
 
 # Começo do caminho -> serviço que atende
 ROTAS = {
@@ -50,7 +51,7 @@ TIMEOUT_SEGUNDOS = float(os.getenv("TIMEOUT_SEGUNDOS", "5"))
 TEMPO_LIMITE = httpx.Timeout(TIMEOUT_SEGUNDOS, connect=1.0)
 TEMPO_LIMITE_SAUDE = httpx.Timeout(2.0, connect=1.0)
 CABECALHOS_IDA = ("authorization", "content-type", "accept")   # só o necessário vai para o serviço
-CABECALHOS_VOLTA = ("content-type", "www-authenticate")
+CABECALHOS_VOLTA = ("content-type", "www-authenticate", "cache-control")
 METODOS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
 # ---------- disjuntor (circuit breaker) ----------
@@ -89,33 +90,6 @@ app = FastAPI(title="HelpDesk TI · API Gateway", version="3.0.0", lifespan=cicl
 app.add_middleware(CabecalhosDeSeguranca)
 
 
-# ---------- tela ----------
-
-def arquivo_da_tela(nome: str, tipo: str | None = None) -> FileResponse:
-    # no-cache: o navegador sempre confere se o arquivo mudou, para não misturar versões da tela
-    return FileResponse(WEB / nome, media_type=tipo, headers={"Cache-Control": "no-cache"})
-
-
-@app.get("/", include_in_schema=False)
-def tela_inicial():
-    return arquivo_da_tela("index.html")
-
-
-@app.get("/app.js", include_in_schema=False)
-def script():
-    return arquivo_da_tela("app.js", "text/javascript")
-
-
-@app.get("/tema.js", include_in_schema=False)
-def tema():
-    return arquivo_da_tela("tema.js", "text/javascript")
-
-
-@app.get("/estilo.css", include_in_schema=False)
-def estilo():
-    return arquivo_da_tela("estilo.css", "text/css")
-
-
 # ---------- saúde ----------
 
 @app.get("/saude")
@@ -134,8 +108,8 @@ async def saude(request: Request):
             return "no ar"
         return f"com erro ({r.status_code})"
 
-    situacoes = await asyncio.gather(*(conferir(servico, base) for servico, (_, base) in SERVICOS.items()))
-    return {"gateway": "no ar", "servicos": dict(zip(SERVICOS, situacoes))}
+    situacoes = await asyncio.gather(*(conferir(servico, base) for servico, (_, base) in DESTINOS.items()))
+    return {"gateway": "no ar", "servicos": dict(zip(DESTINOS, situacoes))}
 
 
 # ---------- documentação (junta a de todos os serviços) ----------
@@ -165,7 +139,7 @@ if DOCS_ATIVA:
 # ---------- encaminhamento ----------
 
 async def encaminhar(request: Request, servico: str) -> Response:
-    nome, base = SERVICOS[servico]
+    nome, base = DESTINOS[servico]
     if disjuntor_desarmado(servico):
         return indisponivel(nome)  # caiu há pouco: responde na hora, sem esperar
     cabecalhos = {k: v for k, v in request.headers.items() if k in CABECALHOS_IDA}
@@ -186,10 +160,17 @@ async def encaminhar(request: Request, servico: str) -> Response:
     return Response(content=resposta.content, status_code=resposta.status_code, headers=volta)
 
 
+@app.get("/", include_in_schema=False)
+async def tela(request: Request):
+    return await encaminhar(request, "frontend")
+
+
 @app.api_route("/{prefixo}", methods=METODOS, include_in_schema=False)
 @app.api_route("/{prefixo}/{resto:path}", methods=METODOS, include_in_schema=False)
 async def rotear(prefixo: str, request: Request):
     servico = ROTAS.get(prefixo)
     if servico is None:
-        return JSONResponse(status_code=404, content={"detail": "Rota não encontrada."})
+        if request.method != "GET":
+            return JSONResponse(status_code=404, content={"detail": "Rota não encontrada."})
+        servico = "frontend"  # o que não é API é arquivo da tela (app.js, estilo.css...)
     return await encaminhar(request, servico)

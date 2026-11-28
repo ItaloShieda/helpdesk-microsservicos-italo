@@ -34,7 +34,7 @@ def test_nao_repassa_cabecalhos_desnecessarios(cliente, servicos):
 
 
 def test_rota_desconhecida(cliente, servicos):
-    assert cliente.get("/admin").status_code == 404
+    assert cliente.post("/admin").status_code == 404
     assert servicos.pedidos == []
 
 
@@ -70,7 +70,7 @@ def test_disjuntor_tenta_de_novo_depois_da_pausa(cliente, servicos, monkeypatch)
 def test_saude_mostra_cada_servico(cliente, servicos):
     servicos.fora_do_ar.add("inventario")
     assert cliente.get("/saude").json() == {
-        "gateway": "no ar", "servicos": {"usuarios": "no ar", "inventario": "fora do ar", "chamados": "no ar"}}
+        "gateway": "no ar", "servicos": {"usuarios": "no ar", "inventario": "fora do ar", "chamados": "no ar", "frontend": "no ar"}}
 
 
 def test_docs_junta_as_rotas_dos_servicos(cliente):
@@ -93,13 +93,14 @@ def test_cabecalhos_de_seguranca_na_tela(cliente):
 
 
 def test_tela_escapa_o_html():
-    js = (Path(__file__).parent.parent / "app" / "web" / "app.js").read_text(encoding="utf-8")
+    js = (Path(__file__).parents[2] / "frontend" / "web" / "app.js").read_text(encoding="utf-8")
     assert "const esc =" in js and "onclick" not in js
 
 
-@pytest.mark.parametrize("arquivo, tipo", [("/app.js", "javascript"), ("/tema.js", "javascript"), ("/estilo.css", "css")])
-def test_arquivos_da_tela(cliente, servicos, arquivo, tipo):
-    r = cliente.get(arquivo)
-    assert r.status_code == 200 and tipo in r.headers["content-type"]
-    assert r.headers["cache-control"] == "no-cache"  # sempre a versão atual da tela
-    assert servicos.pedidos == []  # a tela é servida pelo próprio gateway
+@pytest.mark.parametrize("caminho", ["/", "/app.js", "/tema.js", "/estilo.css"])
+def test_tela_vem_do_conteiner_frontend(cliente, servicos, caminho):
+    r = cliente.get(caminho)
+    assert r.status_code == 200 and PORTAS[servicos.pedidos[-1].url.port] == "frontend"
+    assert servicos.pedidos[-1].url.path == caminho
+    assert r.headers["cache-control"] == "no-cache"  # repassado: sempre a versão atual da tela
+    assert "script-src 'self'" in r.headers["content-security-policy"]  # o gateway protege a tela

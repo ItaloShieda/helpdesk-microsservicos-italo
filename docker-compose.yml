@@ -1,10 +1,12 @@
 # HelpDesk TI em microsserviços: `docker compose up --build` sobe tudo.
 #
-# Só o gateway publica porta (8000). Os serviços e os bancos ficam numa rede
-# interna do Docker, sem acesso de fora e sem acesso à internet.
+# Camadas separadas, cada uma no seu contêiner:
+#   tela (frontend, Nginx) -> gateway -> serviços (Python) -> bancos (PostgreSQL)
+# Só o gateway publica porta (8000). O resto fica numa rede interna do Docker,
+# sem acesso de fora e sem acesso à internet.
 # Os valores ${...} vêm do arquivo .env (opcional; veja .env.example).
 
-# Proteções iguais às do monólito, aplicadas a todos os contêineres
+# Proteções aplicadas aos contêineres da aplicação
 x-protecoes: &protecoes
   read_only: true
   tmpfs:
@@ -15,26 +17,43 @@ x-protecoes: &protecoes
     - ALL
   restart: unless-stopped
 
-# O que os serviços de Usuários, Inventário e Chamados têm em comum
-x-servico: &servico
-  <<: *protecoes
-  networks:
-    - interna
-  depends_on:
-    segredo:
-      condition: service_completed_successfully
-
 x-ambiente: &ambiente
-  JWT_SEGREDO: ${JWT_SEGREDO:-}        # do .env; se ficar vazio, usa o arquivo abaixo
-  JWT_SEGREDO_ARQUIVO: /segredo/jwt    # criado pelo contêiner "segredo"
+  JWT_SEGREDO: ${JWT_SEGREDO:-}          # do .env; se ficar vazio, usa o arquivo abaixo
+  JWT_SEGREDO_ARQUIVO: /segredo/jwt      # criado pelo contêiner "segredo"
+  BANCO_SENHA_ARQUIVO: /segredo/banco    # senha dos bancos, também criada pelo "segredo"
   TOKEN_MINUTOS: ${TOKEN_MINUTOS:-60}
   DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
   DOCS: ${DOCS:-1}
-  TZ: ${TZ:-America/Sao_Paulo}         # fuso das datas (prazo do SLA); sem isso, o Docker usa UTC
+  TZ: ${TZ:-America/Sao_Paulo}           # fuso das datas (prazo do SLA); sem isso, o Docker usa UTC
+
+# Um PostgreSQL para cada serviço (o nome do banco vem de POSTGRES_DB)
+x-banco: &banco
+  image: postgres:17-alpine
+  restart: unless-stopped
+  networks:
+    - interna
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]   # o mínimo para o Postgres iniciar
+  depends_on:
+    segredo:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U helpdesk -d $${POSTGRES_DB}"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+
+x-ambiente-banco: &ambiente-banco
+  POSTGRES_USER: helpdesk
+  POSTGRES_PASSWORD_FILE: /segredo/banco
+  TZ: ${TZ:-America/Sao_Paulo}
 
 services:
-  # Roda uma vez e termina: cria um segredo aleatório para os tokens (se ainda
-  # não existir) num volume que os serviços leem em modo somente leitura.
+  # Roda uma vez e termina: cria os segredos aleatórios (token e senha dos bancos),
+  # se ainda não existirem, num volume que os outros contêineres leem.
   segredo:
     image: python:3.12-slim
     command:
@@ -42,11 +61,12 @@ services:
       - -c
       - |
         import os, secrets
-        caminho = "/segredo/jwt"
-        if not os.path.exists(caminho):
-            with open(caminho, "w") as arquivo:
-                arquivo.write(secrets.token_urlsafe(48))
-            os.chmod(caminho, 0o444)
+        for nome in ("jwt", "banco"):
+            caminho = f"/segredo/{nome}"
+            if not os.path.exists(caminho):
+                with open(caminho, "w") as arquivo:
+                    arquivo.write(secrets.token_urlsafe(48))
+                os.chmod(caminho, 0o444)
     volumes:
       - segredo:/segredo
     network_mode: none
@@ -56,44 +76,95 @@ services:
     cap_drop:
       - ALL
 
+  # ---------- bancos ----------
+
+  banco-usuarios:
+    <<: *banco
+    environment:
+      <<: *ambiente-banco
+      POSTGRES_DB: usuarios
+    volumes:
+      - banco_usuarios:/var/lib/postgresql/data
+      - segredo:/segredo:ro
+
+  banco-inventario:
+    <<: *banco
+    environment:
+      <<: *ambiente-banco
+      POSTGRES_DB: inventario
+    volumes:
+      - banco_inventario:/var/lib/postgresql/data
+      - segredo:/segredo:ro
+
+  banco-chamados:
+    <<: *banco
+    environment:
+      <<: *ambiente-banco
+      POSTGRES_DB: chamados
+    volumes:
+      - banco_chamados:/var/lib/postgresql/data
+      - segredo:/segredo:ro
+
+  # ---------- serviços (back-end) ----------
+
   usuarios:
-    <<: *servico
+    <<: *protecoes
     build:
       context: .
       dockerfile: usuarios/Dockerfile
+    networks: [interna]
     environment:
       <<: *ambiente
+      BANCO_HOST: banco-usuarios
       SENHA_EXEMPLO: ${SENHA_EXEMPLO:-Helpdesk2026}
     volumes:
-      - banco_usuarios:/dados
       - segredo:/segredo:ro
+    depends_on:
+      banco-usuarios:
+        condition: service_healthy
 
   inventario:
-    <<: *servico
+    <<: *protecoes
     build:
       context: .
       dockerfile: inventario/Dockerfile
+    networks: [interna]
     environment:
       <<: *ambiente
+      BANCO_HOST: banco-inventario
     volumes:
-      - banco_inventario:/dados
       - segredo:/segredo:ro
+    depends_on:
+      banco-inventario:
+        condition: service_healthy
 
   chamados:
-    <<: *servico
+    <<: *protecoes
     build:
       context: .
       dockerfile: chamados/Dockerfile
+    networks: [interna]
     environment:
       <<: *ambiente
+      BANCO_HOST: banco-chamados
       USUARIOS_URL: http://usuarios:8000
       INVENTARIO_URL: http://inventario:8000
       TIMEOUT_SEGUNDOS: 3
     volumes:
-      - banco_chamados:/dados
       - segredo:/segredo:ro
+    depends_on:
+      banco-chamados:
+        condition: service_healthy
 
-  # O único ponto de entrada. Não recebe o segredo dos tokens.
+  # ---------- tela (front-end) ----------
+
+  frontend:
+    <<: *protecoes
+    build: ./frontend
+    networks: [interna]
+
+  # ---------- o único ponto de entrada. Não recebe nenhum segredo. ----------
+
   gateway:
     <<: *protecoes
     build:
@@ -105,6 +176,7 @@ services:
       USUARIOS_URL: http://usuarios:8000
       INVENTARIO_URL: http://inventario:8000
       CHAMADOS_URL: http://chamados:8000
+      FRONTEND_URL: http://frontend:8080
       DOCS: ${DOCS:-1}
     networks:
       - interna
@@ -113,13 +185,14 @@ services:
       - usuarios
       - inventario
       - chamados
+      - frontend
 
 networks:
   interna:
     internal: true   # rede só entre os contêineres
   externa:
 
-# Um banco (volume) por serviço, mais o volume do segredo
+# Os dados de cada banco ficam no seu próprio volume, mais o volume dos segredos
 volumes:
   banco_usuarios:
   banco_inventario:

@@ -1,8 +1,10 @@
 """Configurações do serviço de Usuários."""
 import os
 
-# Banco só deste serviço. No Docker, fica no volume `banco_usuarios`.
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./usuarios.db")
+from comum.banco import url_do_banco
+
+# Banco só deste serviço: no Docker, o contêiner PostgreSQL banco-usuarios.
+DATABASE_URL = url_do_banco("usuarios")
 
 # Proteção contra tentativas de adivinhar senhas
 LOGIN_MAX_FALHAS = int(os.getenv("LOGIN_MAX_FALHAS", "5"))

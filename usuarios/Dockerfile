@@ -2,7 +2,7 @@
 FROM python:3.12-slim
 
 # Não roda como root dentro do contêiner
-RUN useradd --create-home --uid 10001 helpdesk && mkdir /dados && chown helpdesk /dados
+RUN useradd --create-home --uid 10001 helpdesk
 
 WORKDIR /servico
 COPY usuarios/requirements.txt .
@@ -11,8 +11,7 @@ COPY comum ./comum
 COPY usuarios/app ./app
 
 USER helpdesk
-ENV DATABASE_URL=sqlite:////dados/usuarios.db \
-    PYTHONDONTWRITEBYTECODE=1 \
+ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s \

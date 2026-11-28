@@ -1,8 +1,10 @@
 """Configurações do serviço de Chamados."""
 import os
 
-# Banco só deste serviço. No Docker, fica no volume `banco_chamados`.
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./chamados.db")
+from comum.banco import url_do_banco
+
+# Banco só deste serviço: no Docker, o contêiner PostgreSQL banco-chamados.
+DATABASE_URL = url_do_banco("chamados")
 
 # Onde estão os outros serviços. No Docker, eles se chamam pelo nome (http://usuarios:8000).
 USUARIOS_URL = os.getenv("USUARIOS_URL", "http://localhost:8001")
