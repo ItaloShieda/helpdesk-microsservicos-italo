@@ -2,7 +2,7 @@
 
 > **Vídeo de demonstração:** [COLE AQUI O LINK DO VÍDEO](https://youtu.be/)
 
-Sistema de chamados de TI feito em **Python + FastAPI**. A versão original era um **monólito**
+Sistema de chamados de TI feito em **Python + FastAPI**, **PostgreSQL** e **Nginx**. A versão original era um **monólito**
 (uma aplicação, um banco e uma implantação). Esta versão separa o sistema em **microsserviços**,
 com as mesmas funcionalidades e a mesma segurança (veja o desafio em [DESAFIO.md](DESAFIO.md)).
 
@@ -10,16 +10,17 @@ com as mesmas funcionalidades e a mesma segurança (veja o desafio em [DESAFIO.m
 
 ```mermaid
 flowchart TB
-    Tela["Tela do HelpDesk (navegador)"] -->|"porta 8000"| Gateway
+    Navegador["Navegador"] -->|"porta 8000"| Gateway
     subgraph Docker["Docker Compose (rede interna)"]
-        Gateway["API Gateway<br>serve a tela e encaminha as rotas"]
+        Gateway["API Gateway<br>única porta exposta"]
+        Tela["Tela (frontend)<br>Nginx com HTML, CSS e JS"]
         SU["Serviço de Usuários<br>login e cadastro"]
         SI["Serviço de Inventário<br>equipamentos"]
         SC["Serviço de Chamados<br>chamados, comentários e notificações"]
-        BU[("banco_usuarios")]
-        BI[("banco_inventario")]
-        BC[("banco_chamados")]
-        Seg[["segredo<br>(JWT compartilhado)"]]
+        BU[("banco-usuarios<br>PostgreSQL")]
+        BI[("banco-inventario<br>PostgreSQL")]
+        BC[("banco-chamados<br>PostgreSQL")]
+        Gateway -->|"/ , app.js, estilo.css"| Tela
         Gateway -->|"/auth e /usuarios"| SU
         Gateway -->|"/ativos"| SI
         Gateway -->|"/chamados e /notificacoes"| SC
@@ -28,19 +29,20 @@ flowchart TB
         SU --> BU
         SI --> BI
         SC --> BC
-        Seg -.->|"somente leitura"| SU
-        Seg -.-> SI
-        Seg -.-> SC
     end
 ```
 
-| Contêiner | O que faz | Banco | Porta para fora |
-|---|---|---|---|
-| `gateway` | Único ponto de entrada. Serve a tela, encaminha cada rota para o serviço certo, mostra a saúde de todos e tem um disjuntor (circuit breaker) para serviços fora do ar. | não tem | **8000** |
-| `usuarios` | Login (único lugar que cria tokens) e cadastro de usuários. | `banco_usuarios` | nenhuma |
-| `inventario` | Cadastro de equipamentos. Não depende de ninguém. | `banco_inventario` | nenhuma |
-| `chamados` | Chamados, comentários, SLA, painel e notificações. Confere técnico e equipamento por HTTP. | `banco_chamados` | nenhuma |
-| `segredo` | Roda uma vez e termina: cria o segredo dos tokens, se o `.env` não definir um. | volume `segredo` | nenhuma |
+Cada camada roda no seu próprio contêiner: **tela (front-end) → gateway → serviços (back-end) → bancos**.
+
+| Contêiner | O que faz | Porta para fora |
+|---|---|---|
+| `gateway` | Único ponto de entrada. Encaminha as rotas de API para os serviços e o resto para a tela, mostra a saúde de todos e tem um disjuntor (circuit breaker) para serviços fora do ar. Não recebe nenhum segredo. | **8000** |
+| `frontend` | A tela: HTML, CSS e JavaScript servidos por um Nginx sem root. | nenhuma |
+| `usuarios` | Login (único lugar que cria tokens), cadastro e troca de senha. | nenhuma |
+| `inventario` | Cadastro de equipamentos. Não depende de ninguém. | nenhuma |
+| `chamados` | Chamados, comentários, SLA, painel e notificações. Confere técnico e equipamento por HTTP. | nenhuma |
+| `banco-usuarios`, `banco-inventario`, `banco-chamados` | Um PostgreSQL para cada serviço, cada um com o seu volume. | nenhuma |
+| `segredo` | Roda uma vez e termina: cria o segredo dos tokens e a senha dos bancos, se o `.env` não definir. | nenhuma |
 
 ### Como um chamado é aberto
 
@@ -85,7 +87,7 @@ docker compose ps                        # todos os contêineres e o estado de c
 docker compose stop inventario           # derruba só o Inventário (o resto continua)
 docker compose start inventario          # sobe de novo
 docker volume ls                         # um volume (banco) por serviço
-docker compose exec usuarios ls -l /dados   # o arquivo do banco de um serviço
+docker compose exec banco-chamados psql -U helpdesk -d chamados -c "\dt"   # as tabelas de um banco
 docker compose down                      # para tudo (os dados ficam nos volumes)
 docker compose down --volumes            # para tudo e apaga os bancos
 ```
@@ -122,7 +124,7 @@ Todos usam a senha **`Helpdesk2026`** (dados de exemplo, só para aula).
 
 ## Testes
 
-Cada serviço tem os próprios testes (83 no total), incluindo os **testes de segurança** adaptados a cada um.
+Cada serviço tem os próprios testes (86 no total), incluindo os **testes de segurança** adaptados a cada um.
 Os testes do serviço de Chamados simulam os outros serviços, inclusive fora do ar e lentos.
 
 ```bash
@@ -146,7 +148,8 @@ dependências, e um job sobe tudo com `docker compose`, faz o fluxo completo, de
 
 | Decisão | Por quê | O que custa |
 |---|---|---|
-| **Um banco SQLite por serviço**, cada um no seu volume | Mostra a separação de forma simples; nenhum serviço enxerga o banco do outro. | Em produção, o ideal é um PostgreSQL por serviço. |
+| **Um PostgreSQL por serviço**, cada um no seu contêiner e volume | Nenhum serviço enxerga o banco do outro, e cada banco pode ser trocado ou escalado sozinho. A senha é gerada ao subir, fora do código. Nos testes, cada serviço usa SQLite em memória. | Três bancos para manter e fazer backup. |
+| **Tela em contêiner próprio (Nginx)**, atrás do gateway | Front-end e back-end separados: a tela pode ser publicada sem mexer nos serviços. Continua no mesmo endereço (porta 8000). | Mais um contêiner. |
 | **Sem chaves estrangeiras entre serviços.** `chamados` guarda só o id do usuário e do equipamento | Cada banco é de um serviço só. | Quem garante que o id existe é o serviço, por HTTP, na hora de abrir ou atribuir. |
 | **O token leva o id e o perfil.** Cada serviço confere a assinatura e usa esses dados | Não precisa perguntar ao serviço de Usuários a cada requisição (menos rede, menos dependência). | Um usuário desativado continua entrando até o token vencer (60 min). `/auth/eu` confere no banco. |
 | **Todo serviço confere o token**, mesmo atrás do gateway | Não confiar só na rede: se alguém chegar a um serviço por dentro, ainda precisa de token válido. | O segredo precisa ser o mesmo em todos os serviços. |
@@ -156,7 +159,7 @@ dependências, e um job sobe tudo com `docker compose`, faz o fluxo completo, de
 | **Disjuntor (circuit breaker) no gateway** | Depois que um serviço falha, o gateway responde 503 na hora por 5 s, sem esperar, e depois tenta de novo. Também impede que tentativas presas atrasem os outros serviços. | Por até alguns segundos depois de voltar, o serviço ainda aparece como fora do ar. |
 | **Tempo de conexão de 1 s** no gateway (a resposta pode levar até 5 s) e loop `asyncio` | Conectar na rede interna leva milissegundos; com o serviço parado, o gateway desiste em 1 s. No `uvloop`, as procuras de nome ficavam em fila, e um serviço parado atrasava os pedidos para os outros (medido nos testes). | — |
 | **Fuso de Brasília (`TZ`) nos contêineres** | Sem isso, o Docker usa UTC e o prazo do SLA aparecia 3 horas adiantado. | Para outro fuso, troque no `.env`. |
-| **Tela com tema claro/escuro e situação dos serviços ao vivo** | O topo mostra, a cada 5 s, quais serviços estão no ar (pelo `/saude`); o tema escolhido fica salvo no navegador. | — |
+| **Tela com abas** (Todos, Atrasados, Em andamento, Concluídos, Gráficos e Meu perfil), **tema claro/escuro e situação dos serviços ao vivo** | Cada pessoa vê o resumo dos próprios chamados e troca a senha no perfil. O topo mostra, a cada 5 s, quais serviços estão no ar (pelo `/saude`); o tema escolhido fica salvo no navegador. | — |
 | **Gateway em FastAPI + httpx**, que não conhece o segredo | Pequeno, fácil de ler e já serve a tela. Mesmo que seja invadido, não consegue criar tokens. | Mais um contêiner para manter. |
 | **Rede interna (`internal: true`)** | Os serviços não têm porta publicada nem acesso à internet; só o gateway fica nas duas redes. | Para depurar um serviço, é preciso entrar pelo gateway ou pelo `docker compose exec`. |
 | **O gateway sempre troca o `X-Forwarded-For`** | O limite de tentativas de login continua contando pelo endereço real de quem acessa, que o cliente não consegue falsificar. | — |
@@ -178,7 +181,7 @@ dependências, e um job sobe tudo com `docker compose`, faz o fluxo completo, de
 - Agora existe **a rede no meio**: uma chamada de função virou uma requisição HTTP que pode demorar ou falhar.
   Por isso há timeout e tratamento de erro.
 - Não há mais transação nem chave estrangeira entre os bancos; a consistência é conferida pelo serviço.
-- Mais peças para subir, monitorar e testar (cinco contêineres em vez de um).
+- Mais peças para subir, monitorar e testar (nove contêineres em vez de um).
 - O segredo dos tokens precisa ser compartilhado entre os serviços.
 
 ## Rotas
@@ -189,6 +192,7 @@ Todas passam pelo gateway (porta 8000) e exigem login, exceto `/auth/login`, `/s
 |---|---|---|---|
 | POST | `/auth/login` | Usuários | Todos |
 | GET | `/auth/eu` | Usuários | Logado |
+| PATCH | `/auth/senha` | Usuários | Logado (troca a própria senha) |
 | POST / GET | `/usuarios` | Usuários | Admin / logado (sem e-mail) |
 | GET | `/usuarios/{id}` | Usuários | Logado (usada pelo Chamados) |
 | POST / GET | `/ativos` | Inventário | Técnico e admin / logado |
@@ -208,9 +212,10 @@ comum/                  # biblioteca comum: token, permissões, erros e cabeçal
 usuarios/               # serviço de Usuários: app/, tests/, Dockerfile, requirements.txt
 inventario/             # serviço de Inventário
 chamados/               # serviço de Chamados (app/clientes.py faz as chamadas HTTP)
-gateway/                # API Gateway (app/web/ tem a tela)
+gateway/                # API Gateway
+frontend/               # a tela (web/) e o Nginx que serve ela
 testes_integracao/      # teste de ponta a ponta pelo gateway
-docker-compose.yml      # sobe tudo: 4 serviços, segredo, volumes e redes
+docker-compose.yml      # sobe tudo: tela, gateway, 3 serviços, 3 bancos, segredo, volumes e redes
 ```
 
 ## Segurança
