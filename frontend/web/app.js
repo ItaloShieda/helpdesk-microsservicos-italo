@@ -199,10 +199,13 @@ async function acao(f) { try { await f(); await carregar(); } catch (e) { mostra
 async function atualizarSaude() {
   let servicos = {};
   try { servicos = (await (await fetch(API + "/saude")).json()).servicos || {}; } catch (e) { servicos = {}; }
-  $("saude").innerHTML = Object.entries(SERVICOS).map(([chave, rotulo]) => {
-    const situacao = servicos[chave] || "sem resposta do gateway";
-    return `<span class="servico${situacao === "no ar" ? "" : " fora"}" title="${esc(rotulo)}: ${esc(situacao)}"><i></i>${esc(rotulo)}</span>`;
-  }).join("");
+  const lista = Object.entries(SERVICOS).map(([chave, rotulo]) => [rotulo, servicos[chave] || "sem resposta do gateway"]);
+  $("saude").innerHTML = lista.map(([rotulo, situacao]) =>
+    `<span class="servico${situacao === "no ar" ? "" : " fora"}"><i></i>${esc(rotulo)}<small>${esc(situacao)}</small></span>`).join("");
+  // No topo fica só um resumo: verde se tudo está no ar; vermelho com a contagem se algo caiu
+  const fora = lista.filter(([, situacao]) => situacao !== "no ar").length;
+  $("saude-resumo").className = fora ? "fora" : "";
+  $("saude-resumo").innerHTML = `<i></i>${fora ? `${fora} ${fora === 1 ? "serviço fora" : "serviços fora"}` : "Serviços"}`;
 }
 
 $("lista").addEventListener("click", (e) => {
