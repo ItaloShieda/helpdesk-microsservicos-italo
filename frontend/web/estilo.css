@@ -12,15 +12,15 @@
   --texto: #0f172a;
   --suave: #5b6478;
   --linha: #e3e7f0;
-  --primaria: #2f5cff;
-  --primaria-forte: #1d43d8;
+  --primaria: var(--p-claro);
+  --primaria-forte: var(--p-claro-forte);
   --sobre-primaria: #ffffff;
-  --destaque: #ff6a3d;
+  --destaque: var(--destaque-claro);
   --verde: #12a150;
   --amarelo: #c26a00;
   --vermelho: #e11d48;
   --cinza: #64748b;
-  --topo: #0b1533;
+  --topo: var(--marca-topo);
   --sombra: 0 1px 2px rgb(15 23 42 / .05), 0 10px 30px rgb(15 23 42 / .06);
   --raio: 14px;
 }
@@ -33,16 +33,28 @@
   --texto: #e8edf8;
   --suave: #9aa6c1;
   --linha: #26324f;
-  --primaria: #7c96ff;
-  --primaria-forte: #9db0ff;
+  --primaria: var(--p-escuro);
+  --primaria-forte: var(--p-escuro-forte);
   --sobre-primaria: #0a0f1e;
-  --destaque: #ff8a5c;
+  --destaque: var(--destaque-escuro);
   --verde: #34d399;
   --amarelo: #fbbf24;
   --vermelho: #fb7185;
   --cinza: #94a3b8;
-  --topo: #060a16;
+  --topo: color-mix(in srgb, var(--marca-topo) 70%, black);
   --sombra: 0 1px 2px rgb(0 0 0 / .4), 0 10px 30px rgb(0 0 0 / .3);
+}
+
+/* ---------- paleta: verde-petróleo ----------
+   Cores da marca (topo, login, botões, abas e gráficos). */
+
+:root {
+  --marca-topo: #0b2b2a;
+  --marca-1: #0b4f4a; --marca-2: #0f766e; --marca-3: #2dd4bf;
+  --ceu-1: #0f5e5a; --ceu-2: #5eead4; --ceu-3: #14807a;
+  --morro-fundo: #11655f; --morro-frente: #0b4743; --servidor: #082f2c;
+  --p-claro: #0f766e; --p-claro-forte: #0b5e57; --p-escuro: #2dd4bf; --p-escuro-forte: #5eead4;
+  --destaque-claro: #d97706; --destaque-escuro: #fbbf24;
 }
 
 /* ---------- base ---------- */
@@ -123,7 +135,7 @@ textarea { resize: vertical; }
   background: var(--topo);
   color: #fff;
   border-bottom: 3px solid;
-  border-image: linear-gradient(90deg, #6a3fd0, #35d0f0) 1;
+  border-image: linear-gradient(90deg, var(--marca-1), var(--marca-3)) 1;
 }
 .marca { display: flex; align-items: center; gap: 10px; }
 .marca b { font-size: 18px; letter-spacing: -.01em; }
@@ -133,7 +145,7 @@ textarea { resize: vertical; }
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #6a3fd0, #4f7cf0);
+  background: linear-gradient(135deg, var(--marca-1), var(--marca-2));
 }
 .logo svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .selo {
@@ -214,7 +226,7 @@ textarea { resize: vertical; }
   font-size: 12px;
   font-weight: 700;
   color: #fff;
-  background: linear-gradient(135deg, #6a3fd0, #4f7cf0);
+  background: linear-gradient(135deg, var(--marca-1), var(--marca-2));
 }
 .avatar.mini { width: 24px; height: 24px; font-size: 10px; }
 button.fantasma { background: transparent; color: #fff; border: 1px solid rgb(255 255 255 / .25); }
@@ -224,11 +236,6 @@ button.fantasma:hover { background: rgb(255 255 255 / .1); }
 /* Fundo ilustrado (céu, rede e servidores) com um cartão no centro */
 
 .entrada {
-  --ceu-1: #5b5fe6;
-  --ceu-2: #46c8f0;
-  --morro-fundo: #6d55d9;
-  --morro-frente: #5536b8;
-  --servidor: #3f2a93;
   position: relative;
   overflow: hidden;
   display: flex;
@@ -238,15 +245,16 @@ button.fantasma:hover { background: rgb(255 255 255 / .1); }
   gap: 18px;
   min-height: calc(100vh - 62px);
   padding: 40px 16px;
-  background: linear-gradient(180deg, var(--ceu-1) 0%, var(--ceu-2) 62%, #8b7cf0 100%);
+  background: linear-gradient(180deg, var(--ceu-1) 0%, var(--ceu-2) 62%, var(--ceu-3) 100%);
 }
-:root[data-tema="escuro"] .entrada {
-  --ceu-1: #10163a;
-  --ceu-2: #1d3f7a;
-  --morro-fundo: #2a2466;
-  --morro-frente: #1d1650;
-  --servidor: #140f3a;
+:root[data-tema="escuro"] .entrada::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(4 8 20 / .5);
+  pointer-events: none;
 }
+.cartao-login, .rodape-login { z-index: 1; }
 .cena { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cena .rede path { fill: none; stroke: rgb(255 255 255 / .35); stroke-width: 1.5; }
 .cena .rede circle { fill: #fff; opacity: .8; }
@@ -264,14 +272,14 @@ button.fantasma:hover { background: rgb(255 255 255 / .1); }
   overflow: hidden;
   border-radius: 6px;
   background: var(--superficie);
-  box-shadow: 0 20px 50px rgb(20 10 70 / .35);
+  box-shadow: 0 20px 50px rgb(0 0 0 / .3);
   animation: surgir .35s ease;
 }
 .cartao-topo {
   padding: 30px 28px 26px;
   text-align: center;
   color: #fff;
-  background: linear-gradient(180deg, #6a3fd0 0%, #4f7cf0 70%, #35d0f0 100%);
+  background: linear-gradient(180deg, var(--marca-1) 0%, var(--marca-2) 70%, var(--marca-3) 100%);
 }
 .cartao-topo .icone {
   display: inline-grid;
@@ -303,7 +311,7 @@ button.fantasma:hover { background: rgb(255 255 255 / .1); }
   border-radius: 0;
   background: transparent;
 }
-.cartao-corpo input:focus { box-shadow: none; border-bottom: 2px solid #5b5fe6; }
+.cartao-corpo input:focus { box-shadow: none; border-bottom: 2px solid var(--primaria); }
 button.entrar, button.entrar:hover {
   width: 100%;
   margin-top: 22px;
@@ -314,7 +322,7 @@ button.entrar, button.entrar:hover {
   letter-spacing: .15em;
   text-transform: uppercase;
   color: #fff;
-  background: linear-gradient(90deg, #6a3fd0, #4fa8f0);
+  background: linear-gradient(90deg, var(--marca-1), var(--marca-2));
 }
 button.entrar:hover { filter: brightness(1.08); }
 .contas { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 16px; font-size: 12px; color: var(--suave); }
@@ -327,7 +335,7 @@ button.conta, button.conta:hover {
   color: var(--texto);
   border: 1px solid var(--linha);
 }
-button.conta:hover { border-color: #5b5fe6; color: #5b5fe6; }
+button.conta:hover { border-color: var(--primaria); color: var(--primaria); }
 .dica { margin-top: 14px; text-align: center; font-size: 12px; color: var(--suave); }
 .erro { min-height: 20px; margin-top: 8px; font-size: 13px; text-align: center; color: var(--vermelho); }
 .rodape-login { position: relative; font-size: 13px; letter-spacing: .05em; color: rgb(255 255 255 / .85); }
