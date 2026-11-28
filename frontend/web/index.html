@@ -109,6 +109,7 @@
     <button type="button" role="tab" data-aba="concluidos">Concluídos <span></span></button>
     <button type="button" role="tab" data-aba="graficos">Gráficos</button>
     <button type="button" role="tab" data-aba="inventario">Inventário <span></span></button>
+    <button type="button" role="tab" data-aba="usuarios" id="aba-usuarios" hidden>Usuários <span></span></button>
     <button type="button" role="tab" data-aba="perfil">Meu perfil</button>
   </nav>
 
@@ -151,6 +152,9 @@
   <section class="grade" id="painel-inventario" hidden>
     <div class="card">
       <div class="card-topo"><h2>Equipamentos</h2><span class="contagem" id="contagem-ativos"></span></div>
+      <label class="filtro" for="filtro-setor">Setor
+        <select id="filtro-setor"><option value="">Todos os setores</option></select>
+      </label>
       <div class="rolagem"><table>
         <thead><tr><th>#</th><th>Patrimônio</th><th>Tipo</th><th>Descrição</th><th>Setor</th></tr></thead>
         <tbody id="lista-ativos"></tbody>
@@ -178,6 +182,29 @@
     </aside>
   </section>
 
+  <!-- Usuários: lista e cadastro (só administradores) -->
+  <section class="grade" id="painel-usuarios" hidden>
+    <div class="card">
+      <div class="card-topo"><h2>Usuários</h2><span class="contagem" id="contagem-usuarios"></span></div>
+      <div class="rolagem"><table>
+        <thead><tr><th>#</th><th>Nome</th><th>Perfil</th></tr></thead>
+        <tbody id="lista-usuarios"></tbody>
+      </table></div>
+    </div>
+    <aside class="lado">
+      <form class="card" id="novo-usuario">
+        <h2>Cadastrar usuário</h2>
+        <label for="usuario-nome">Nome</label><input id="usuario-nome" required minlength="2" maxlength="120" placeholder="Fernanda Alves">
+        <label for="usuario-email">E-mail</label><input id="usuario-email" type="email" required maxlength="120" placeholder="fernanda@empresa.com">
+        <label for="usuario-perfil">Perfil</label>
+        <select id="usuario-perfil"><option value="solicitante">Solicitante</option><option value="tecnico">Técnico</option><option value="admin">Administrador</option></select>
+        <label for="usuario-senha">Senha inicial (letras e números)</label><input id="usuario-senha" type="password" required minlength="8" maxlength="128" autocomplete="new-password">
+        <button type="submit" class="grande">Cadastrar</button>
+        <div id="msg-usuario" class="msg-senha" role="status"></div>
+      </form>
+    </aside>
+  </section>
+
   <div class="grade" id="painel-chamados">
     <section class="card">
       <div class="card-topo"><h2 id="titulo-lista">Chamados</h2><span class="contagem" id="contagem"></span></div>
@@ -201,7 +228,32 @@
       <div class="card"><h2>Minhas notificações</h2><div id="avisos" class="avisos"></div></div>
     </aside>
   </div>
+  <footer class="rodape">
+    HelpDesk TI · <a href="/docs" target="_blank" rel="noopener">Documentação da API</a> ·
+    <a href="/saude" target="_blank" rel="noopener">Saúde dos serviços (JSON)</a>
+  </footer>
 </main>
+
+<!-- Detalhe do chamado: abre ao clicar no título -->
+<dialog class="detalhe" id="detalhe" aria-labelledby="detalhe-titulo">
+  <div class="detalhe-conteudo">
+    <div class="detalhe-topo">
+      <div><small class="suave" id="detalhe-numero"></small><h2 id="detalhe-titulo"></h2></div>
+      <button type="button" class="sec fechar" id="fechar-detalhe" aria-label="Fechar">✕</button>
+    </div>
+    <div class="detalhe-info" id="detalhe-info"></div>
+    <p class="detalhe-descricao" id="detalhe-descricao"></p>
+    <h3>Comentários</h3>
+    <div class="comentarios" id="comentarios"></div>
+    <form id="form-comentario">
+      <label for="comentario-texto">Novo comentário</label>
+      <textarea id="comentario-texto" rows="2" required maxlength="2000" placeholder="Escreva uma atualização para o chamado"></textarea>
+      <button type="submit">Comentar</button>
+      <div id="msg-comentario" class="msg-senha" role="status"></div>
+    </form>
+    <p class="suave" id="comentario-fechado" hidden>Chamados fechados não recebem comentários.</p>
+  </div>
+</dialog>
 <script src="/app.js"></script>
 </body>
 </html>

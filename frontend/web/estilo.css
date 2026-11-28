@@ -587,3 +587,57 @@ td.prazo { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .graficos, .perfil { grid-template-columns: minmax(0, 1fr); }
   .kpis.kpis-perfil { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ---------- detalhe do chamado ---------- */
+
+button.link-chamado, button.link-chamado:hover {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+button.link-chamado:hover { color: var(--primaria); text-decoration: underline; }
+.detalhe {
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  color: var(--texto);
+  box-shadow: 0 24px 60px rgb(0 0 0 / .35);
+}
+.detalhe::backdrop { background: rgb(4 10 20 / .55); }
+.detalhe-conteudo { display: grid; gap: 14px; padding: 22px 24px; }
+.detalhe-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.detalhe-topo h2 { margin-top: 2px; font-size: 20px; }
+button.fechar { padding: 4px 10px; font-size: 15px; line-height: 1.2; }
+.detalhe-info {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px 16px;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--superficie-2);
+}
+.detalhe-info small { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
+.detalhe-descricao { white-space: pre-wrap; line-height: 1.55; }
+.detalhe h3 { margin: 4px 0 0; font-size: 14px; }
+.comentarios { display: grid; gap: 10px; }
+.comentario { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--linha); }
+.comentario > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.comentario small { font-size: 12px; color: var(--suave); }
+.comentario p { margin-top: 6px; white-space: pre-wrap; }
+#form-comentario button { margin-top: 10px; }
+
+/* ---------- filtro e rodapé ---------- */
+
+.filtro { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-weight: 600; }
+.filtro select { width: auto; padding: 6px 10px; }
+.rodape { margin-top: 36px; text-align: center; font-size: 13px; color: var(--suave); }
+.rodape a { color: var(--primaria); }

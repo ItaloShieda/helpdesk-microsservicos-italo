@@ -33,7 +33,7 @@ const FILTROS = {
 
 function celulasBasicas(c) {
   return `<td class="num">${esc(c.id)}</td>
-    <td><b>${esc(c.titulo)}</b><small>${esc(nome(c.solicitante_id))}</small></td>
+    <td><button type="button" class="link-chamado" data-detalhe="${esc(c.id)}">${esc(c.titulo)}</button><small>${esc(nome(c.solicitante_id))}</small></td>
     <td><span class="prio p-${esc(c.prioridade)}">${esc(PRIORIDADE[c.prioridade] || c.prioridade)}</span></td>
     <td><span class="pill s-${esc(c.status)}">${esc(ROTULO[c.status])}</span></td>`;
 }
@@ -63,6 +63,7 @@ function mostrarAba(nome) {
   $("painel-graficos").hidden = nome !== "graficos";
   $("painel-perfil").hidden = nome !== "perfil";
   $("painel-inventario").hidden = nome !== "inventario";
+  $("painel-usuarios").hidden = nome !== "usuarios";
   desenharLista();
 }
 
@@ -99,14 +100,66 @@ function desenharGraficos() {
 const TIPO = { computador: "Computador", notebook: "Notebook", impressora: "Impressora", rede: "Rede", outro: "Outro" };
 
 function desenharInventario() {
-  $("contagem-ativos").textContent = ativos.length === 1 ? "1 equipamento" : `${ativos.length} equipamentos`;
-  $("lista-ativos").innerHTML = ativos.map((a) => `<tr><td class="num">${esc(a.id)}</td><td><b>${esc(a.patrimonio)}</b></td>
+  // filtro por setor: as opções saem dos setores que existem
+  const filtro = $("filtro-setor"), setor = filtro.value;
+  const setores = [...new Set(ativos.map((a) => a.setor))].sort();
+  filtro.innerHTML = '<option value="">Todos os setores</option>' + setores.map((s) => `<option>${esc(s)}</option>`).join("");
+  filtro.value = setores.includes(setor) ? setor : "";
+  const lista = ativos.filter((a) => !filtro.value || a.setor === filtro.value);
+  $("contagem-ativos").textContent = lista.length === 1 ? "1 equipamento" : `${lista.length} equipamentos`;
+  $("lista-ativos").innerHTML = lista.map((a) => `<tr><td class="num">${esc(a.id)}</td><td><b>${esc(a.patrimonio)}</b></td>
     <td>${esc(TIPO[a.tipo] || a.tipo)}</td><td>${esc(a.descricao)}</td><td>${esc(a.setor)}</td></tr>`).join("")
     || '<tr><td colspan="5" class="vazio">Nenhum equipamento (ou o Inventário está fora do ar).</td></tr>';
   document.querySelector('#abas [data-aba="inventario"] span').textContent = ativos.length;
   // o cadastro só aparece para quem pode cadastrar
   $("novo-ativo").hidden = !equipe();
   $("aviso-ativo").hidden = equipe();
+}
+
+// ---------- usuários (só administradores) ----------
+
+function desenharUsuarios() {
+  const admin = eu && eu.perfil === "admin";
+  $("aba-usuarios").hidden = !admin;
+  if (!admin) { if (aba === "usuarios") mostrarAba("todos"); return; }
+  $("contagem-usuarios").textContent = usuarios.length === 1 ? "1 usuário" : `${usuarios.length} usuários`;
+  $("lista-usuarios").innerHTML = usuarios.map((u) => `<tr><td class="num">${esc(u.id)}</td><td>${pessoa(u.nome)}</td>
+    <td>${esc(PERFIL[u.perfil] || u.perfil)}</td></tr>`).join("");
+  document.querySelector('#abas [data-aba="usuarios"] span').textContent = usuarios.length;
+}
+
+// ---------- detalhe do chamado e comentários ----------
+
+let detalheId = null;
+
+async function abrirDetalhe(id) {
+  try {
+    desenharDetalhe(await req("GET", `/chamados/${id}`));
+    $("msg-comentario").textContent = "";
+    if (!$("detalhe").open) $("detalhe").showModal();
+  } catch (e) { mostrarErro(e.message); }
+}
+
+function desenharDetalhe(c) {
+  detalheId = c.id;
+  const ativo = ativos.find((a) => a.id === c.ativo_id);
+  $("detalhe-numero").textContent = `Chamado #${c.id}`;
+  $("detalhe-titulo").textContent = c.titulo;
+  $("detalhe-info").innerHTML = [
+    ["Status", `<span class="pill s-${esc(c.status)}">${esc(ROTULO[c.status])}</span>`],
+    ["Prioridade", `<span class="prio p-${esc(c.prioridade)}">${esc(PRIORIDADE[c.prioridade] || c.prioridade)}</span>`],
+    ["Solicitante", esc(nome(c.solicitante_id))],
+    ["Técnico", c.tecnico_id ? esc(nome(c.tecnico_id)) : "—"],
+    ["Equipamento", c.ativo_id ? esc(ativo ? `${ativo.patrimonio} · ${ativo.descricao}` : `#${c.ativo_id}`) : "Nenhum"],
+    ["Aberto em", esc(fmt(c.criado_em))],
+    ["Prazo (SLA)", esc(fmt(c.prazo_sla)) + (atrasado(c) ? '<span class="tag-atraso">atrasado</span>' : "")],
+  ].map(([rotulo, valor]) => `<div><small>${esc(rotulo)}</small><span>${valor}</span></div>`).join("");
+  $("detalhe-descricao").textContent = c.descricao;
+  $("comentarios").innerHTML = c.comentarios.map((m) => `<div class="comentario">
+      <div>${pessoa(nome(m.autor_id))}<small>${esc(fmt(m.criado_em))}</small></div><p>${esc(m.texto)}</p></div>`).join("")
+    || '<p class="vazio">Nenhum comentário ainda.</p>';
+  $("form-comentario").hidden = c.status === "fechado";
+  $("comentario-fechado").hidden = c.status !== "fechado";
 }
 
 // ---------- meu perfil ----------
@@ -135,7 +188,9 @@ async function req(metodo, caminho, corpo) {
   const r = await fetch(API + caminho, { method: metodo, headers: cab, body: corpo ? JSON.stringify(corpo) : undefined });
   const dados = await r.json().catch(() => ({}));
   if (r.status === 401 && caminho !== "/auth/login") { sair(); throw new Error("Sessão expirada. Entre novamente."); }
-  if (!r.ok) throw new Error(typeof dados.detail === "string" ? dados.detail : "Dados inválidos (" + r.status + ").");
+  const detalhe = Array.isArray(dados.detail)
+    ? dados.detail.map((d) => String(d.msg || "").replace(/^Value error, /, "")).join(" ") : dados.detail;
+  if (!r.ok) throw new Error(typeof detalhe === "string" && detalhe ? detalhe : "Dados inválidos (" + r.status + ").");
   return dados;
 }
 
@@ -180,6 +235,7 @@ async function carregar() {
   desenharGraficos();
   desenharPerfil();
   desenharInventario();
+  desenharUsuarios();
 
   $("avisos").innerHTML = avisos.slice().reverse().slice(0, 6).map((a) =>
     `<div class="aviso a-${esc(a.tipo)}"><b>${esc(AVISO[a.tipo] || a.tipo)}</b><span>${esc(a.mensagem)}</span><small>${esc(fmt(a.criada_em))}</small></div>`).join("")
@@ -224,6 +280,42 @@ async function atualizarSaude() {
   $("saude-resumo").className = fora ? "fora" : "";
   $("saude-resumo").innerHTML = `<i></i>${fora ? `${fora} ${fora === 1 ? "serviço fora" : "serviços fora"}` : "Serviços"}`;
 }
+
+// Clicar no título de um chamado (na lista ou no perfil) abre o detalhe
+["lista", "perfil-lista"].forEach((id) => $(id).addEventListener("click", (e) => {
+  const d = e.target.closest("[data-detalhe]");
+  if (d) abrirDetalhe(Number(d.dataset.detalhe));
+}));
+$("fechar-detalhe").addEventListener("click", () => $("detalhe").close());
+$("detalhe").addEventListener("close", () => carregar().catch(() => {}));
+
+$("form-comentario").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("msg-comentario");
+  msg.className = "msg-senha"; msg.textContent = "";
+  try {
+    await req("POST", `/chamados/${detalheId}/comentarios`, { texto: $("comentario-texto").value });
+    e.target.reset();
+    desenharDetalhe(await req("GET", `/chamados/${detalheId}`));
+  } catch (err) { msg.textContent = err.message; msg.classList.add("falha"); }
+});
+
+$("novo-usuario").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("msg-usuario");
+  msg.className = "msg-senha"; msg.textContent = "";
+  try {
+    const novo = await req("POST", "/usuarios", {
+      nome: $("usuario-nome").value, email: $("usuario-email").value,
+      perfil: $("usuario-perfil").value, senha: $("usuario-senha").value,
+    });
+    e.target.reset();
+    msg.textContent = `Usuário ${novo.nome} cadastrado. Já pode entrar com o e-mail e a senha inicial.`; msg.classList.add("ok");
+    await carregar();
+  } catch (err) { msg.textContent = err.message; msg.classList.add("falha"); }
+});
+
+$("filtro-setor").addEventListener("change", desenharInventario);
 
 $("lista").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-acao]");
@@ -289,7 +381,7 @@ $("novo-ativo").addEventListener("submit", async (e) => {
   } catch (err) { msg.textContent = err.message; msg.classList.add("falha"); }
 });
 
-mostrarAba(FILTROS[aba] || ["graficos", "perfil", "inventario"].includes(aba) ? aba : "todos");
+mostrarAba(FILTROS[aba] || ["graficos", "perfil", "inventario", "usuarios"].includes(aba) ? aba : "todos");
 
 atualizarSaude();
 setInterval(atualizarSaude, 5000);
