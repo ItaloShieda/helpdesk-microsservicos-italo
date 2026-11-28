@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import jwt
 
-from comum import config
+from comum import tokens
 
 
 def abrir(cliente, h, **extra):
@@ -25,15 +25,15 @@ def test_token_adulterado(cliente, contas):
 
 def test_token_assinado_com_outro_segredo(cliente):
     agora = datetime.now(timezone.utc)
-    falso = jwt.encode({"sub": "1", "perfil": "admin", "iss": config.JWT_EMISSOR, "iat": agora,
+    falso = jwt.encode({"sub": "1", "perfil": "admin", "iss": tokens.JWT_EMISSOR, "iat": agora,
                         "exp": agora + timedelta(hours=1)}, "segredo-de-outra-pessoa-com-mais-de-32-caracteres", algorithm="HS256")
     assert cliente.get("/chamados", headers={"Authorization": f"Bearer {falso}"}).status_code == 401
 
 
 def test_token_expirado(cliente):
     antigo = datetime.now(timezone.utc) - timedelta(hours=2)
-    vencido = jwt.encode({"sub": "2", "perfil": "solicitante", "iss": config.JWT_EMISSOR, "iat": antigo,
-                          "exp": antigo + timedelta(minutes=5)}, config.JWT_SEGREDO, algorithm="HS256")
+    vencido = jwt.encode({"sub": "2", "perfil": "solicitante", "iss": tokens.JWT_EMISSOR, "iat": antigo,
+                          "exp": antigo + timedelta(minutes=5)}, tokens.JWT_SEGREDO, algorithm="HS256")
     assert cliente.get("/chamados", headers={"Authorization": f"Bearer {vencido}"}).status_code == 401
 
 

@@ -4,13 +4,13 @@ from datetime import datetime, timedelta, timezone
 import jwt
 
 from app import config
-from comum import config as comum
+from comum import tokens
 from tests.conftest import SENHA
 
 
 def token_falso(sub, segredo, **extra):
     agora = datetime.now(timezone.utc)
-    dados = {"sub": str(sub), "perfil": "admin", "iss": comum.JWT_EMISSOR, "iat": agora,
+    dados = {"sub": str(sub), "perfil": "admin", "iss": tokens.JWT_EMISSOR, "iat": agora,
              "exp": agora + timedelta(hours=1), **extra}
     return {"Authorization": "Bearer " + jwt.encode(dados, segredo, algorithm="none" if segredo is None else "HS256")}
 
@@ -39,7 +39,7 @@ def test_bloqueio_apos_varias_senhas_erradas(cliente, contas):
 
 def test_token_tem_o_perfil(cliente, contas):
     token = contas["carla"]["headers"]["Authorization"].split()[1]
-    assert jwt.decode(token, comum.JWT_SEGREDO, algorithms=["HS256"], issuer=comum.JWT_EMISSOR)["perfil"] == "tecnico"
+    assert jwt.decode(token, tokens.JWT_SEGREDO, algorithms=["HS256"], issuer=tokens.JWT_EMISSOR)["perfil"] == "tecnico"
 
 
 def test_token_adulterado(cliente, contas):
@@ -58,12 +58,12 @@ def test_token_sem_assinatura_alg_none(cliente, contas):
 
 def test_token_expirado(cliente, contas):
     antigo = datetime.now(timezone.utc) - timedelta(hours=2)
-    h = token_falso(contas["ana"]["id"], comum.JWT_SEGREDO, iat=antigo, exp=antigo + timedelta(minutes=5))
+    h = token_falso(contas["ana"]["id"], tokens.JWT_SEGREDO, iat=antigo, exp=antigo + timedelta(minutes=5))
     assert cliente.get("/auth/eu", headers=h).status_code == 401
 
 
 def test_token_com_perfil_inventado(cliente, contas):
-    h = token_falso(contas["ana"]["id"], comum.JWT_SEGREDO, perfil="superusuario")
+    h = token_falso(contas["ana"]["id"], tokens.JWT_SEGREDO, perfil="superusuario")
     assert cliente.get("/usuarios", headers=h).status_code == 401
 
 
