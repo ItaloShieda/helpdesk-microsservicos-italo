@@ -17,4 +17,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=10s \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/saude', timeout=3)"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# --loop asyncio: no uvloop, as procuras de nome (DNS) ficam em fila; com um serviço fora do ar,
+# a procura pelo nome dele demora e atrasava os pedidos para os serviços que estavam no ar.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--loop", "asyncio"]

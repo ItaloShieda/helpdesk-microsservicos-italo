@@ -2,6 +2,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from app import main
 from app.main import SERVICOS, app
 
 # Porta de cada serviço nos endereços padrão (http://localhost:8001 etc.)
@@ -34,6 +35,7 @@ def servicos():
 
 @pytest.fixture
 def cliente(servicos):
+    main.fora_do_ar_ate.clear()  # cada teste começa com o disjuntor armado
     with TestClient(app) as c:
         app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(servicos))
         yield c

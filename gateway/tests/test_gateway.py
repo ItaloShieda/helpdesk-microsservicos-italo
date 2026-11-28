@@ -2,6 +2,9 @@ from pathlib import Path
 
 import pytest
 
+from app import main
+from tests.conftest import PORTAS
+
 
 @pytest.mark.parametrize("caminho, servico", [
     ("/auth/login", "usuarios"), ("/auth/eu", "usuarios"), ("/usuarios", "usuarios"), ("/usuarios/3", "usuarios"),
@@ -44,6 +47,26 @@ def test_servico_fora_do_ar_responde_503(cliente, servicos):
     assert cliente.get("/chamados").status_code == 200
 
 
+def test_disjuntor_responde_na_hora_depois_de_uma_falha(cliente, servicos):
+    servicos.fora_do_ar.add("inventario")
+    assert cliente.get("/ativos").status_code == 503
+    antes = len(servicos.pedidos)
+    # nos próximos segundos, o gateway nem tenta falar com o Inventário: responde 503 na hora
+    assert cliente.get("/ativos").status_code == 503
+    assert cliente.get("/saude").json()["servicos"]["inventario"] == "fora do ar"
+    assert not [p for p in servicos.pedidos[antes:] if PORTAS[p.url.port] == "inventario"]
+    # e os outros serviços não são afetados
+    assert cliente.get("/chamados").status_code == 200
+
+
+def test_disjuntor_tenta_de_novo_depois_da_pausa(cliente, servicos, monkeypatch):
+    monkeypatch.setattr(main, "PAUSA_DISJUNTOR", 0)  # pausa zerada: a próxima requisição já tenta de novo
+    servicos.fora_do_ar.add("inventario")
+    assert cliente.get("/ativos").status_code == 503
+    servicos.fora_do_ar.clear()  # o serviço voltou
+    assert cliente.get("/ativos").status_code == 200
+
+
 def test_saude_mostra_cada_servico(cliente, servicos):
     servicos.fora_do_ar.add("inventario")
     assert cliente.get("/saude").json() == {
@@ -72,3 +95,11 @@ def test_cabecalhos_de_seguranca_na_tela(cliente):
 def test_tela_escapa_o_html():
     js = (Path(__file__).parent.parent / "app" / "web" / "app.js").read_text(encoding="utf-8")
     assert "const esc =" in js and "onclick" not in js
+
+
+@pytest.mark.parametrize("arquivo, tipo", [("/app.js", "javascript"), ("/tema.js", "javascript"), ("/estilo.css", "css")])
+def test_arquivos_da_tela(cliente, servicos, arquivo, tipo):
+    r = cliente.get(arquivo)
+    assert r.status_code == 200 and tipo in r.headers["content-type"]
+    assert r.headers["cache-control"] == "no-cache"  # sempre a versão atual da tela
+    assert servicos.pedidos == []  # a tela é servida pelo próprio gateway
