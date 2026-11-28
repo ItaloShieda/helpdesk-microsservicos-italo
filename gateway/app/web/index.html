@@ -4,45 +4,92 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HelpDesk TI</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%232f5cff'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/estilo.css">
+<script src="/tema.js"></script>
 </head>
 <body>
-<header>
-  <div><b>HelpDesk TI</b> <span>· versão microsserviços</span></div>
-  <div class="usuario" id="barra" hidden><span id="quem"></span><button id="sair" type="button">Sair</button></div>
+<header class="topo">
+  <div class="marca">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>
+    <b>HelpDesk TI</b>
+    <span class="selo">microsserviços</span>
+  </div>
+  <div class="saude" id="saude" role="status" aria-label="Situação dos serviços"></div>
+  <div class="acoes-topo">
+    <button id="tema" class="tema" type="button" role="switch" aria-checked="false" aria-label="Tema escuro">
+      <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>
+    </button>
+    <div class="usuario" id="barra" hidden>
+      <span class="avatar" id="avatar" aria-hidden="true"></span>
+      <span id="quem"></span>
+      <button id="sair" type="button" class="fantasma">Sair</button>
+    </div>
+  </div>
 </header>
 
-<form class="card login" id="tela-login">
-  <h1>Entrar</h1>
-  <p>Use seu e-mail e senha.</p>
-  <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required value="carla@empresa.com">
-  <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
-  <p><button type="submit">Entrar</button></p>
-  <div id="erro-login" class="erro"></div>
-  <div class="contas">Contas de exemplo (senha definida em <code>SENHA_EXEMPLO</code>, veja o README):<br>
-    <code>admin@empresa.com</code> administrador · <code>carla@empresa.com</code> técnica · <code>ana@empresa.com</code> solicitante</div>
-</form>
+<div class="entrada" id="tela-login">
+  <section class="destaque">
+    <span class="etiqueta">Central de suporte de TI</span>
+    <h1>Suporte que<br><em>não para</em>.</h1>
+    <p>Usuários, Inventário e Chamados rodam cada um no seu serviço, com o seu próprio banco.
+       Se um cair, o resto continua atendendo.</p>
+    <ul class="pontos">
+      <li><b>3</b>serviços independentes</li>
+      <li><b>1</b>porta de entrada: o gateway</li>
+      <li><b>0</b>bancos compartilhados</li>
+    </ul>
+  </section>
+
+  <form class="card login" id="login">
+    <h2>Entrar</h2>
+    <p class="suave">Use seu e-mail e senha.</p>
+    <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required value="carla@empresa.com">
+    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+    <button type="submit" class="grande">Entrar</button>
+    <div id="erro-login" class="erro" role="alert"></div>
+    <div class="contas">
+      <span>Contas de exemplo:</span>
+      <button type="button" class="conta" data-email="carla@empresa.com">Carla · técnica</button>
+      <button type="button" class="conta" data-email="ana@empresa.com">Ana · solicitante</button>
+      <button type="button" class="conta" data-email="admin@empresa.com">Admin</button>
+    </div>
+    <p class="dica">A senha é a definida em <code>SENHA_EXEMPLO</code> (veja o README).</p>
+  </form>
+</div>
 
 <main id="tela-sistema" hidden>
-  <section>
-    <div class="kpis" id="kpis"></div>
-    <div class="card">
-      <h2>Chamados</h2>
-      <table><thead><tr><th>#</th><th>Chamado</th><th>Prioridade</th><th>Status</th><th>Técnico</th><th>Prazo (SLA)</th><th>Ações</th></tr></thead><tbody id="lista"></tbody></table>
-      <div id="erro" class="erro"></div>
-    </div>
-  </section>
-  <aside class="side">
-    <form class="card" id="novo">
-      <h2>Abrir chamado</h2>
-      <label for="titulo">Título</label><input id="titulo" required minlength="3" maxlength="120" value="Sem acesso à internet">
-      <label for="descricao">Descrição</label><textarea id="descricao" rows="2" required minlength="3" maxlength="2000">O cabo está conectado, mas não navega.</textarea>
-      <label for="prioridade">Prioridade</label><select id="prioridade"><option value="baixa">Baixa (72 h)</option><option value="media">Média (24 h)</option><option value="alta" selected>Alta (8 h)</option><option value="critica">Crítica (4 h)</option></select>
-      <label for="ativo">Equipamento</label><select id="ativo"></select>
-      <p><button type="submit">Abrir chamado</button></p>
-    </form>
-    <div class="card"><h2>Minhas notificações</h2><div id="avisos"></div></div>
-  </aside>
+  <div class="saudacao">
+    <h1 id="ola">Olá!</h1>
+    <p class="suave" id="papel"></p>
+  </div>
+  <div id="erro" class="alerta" role="alert"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grade">
+    <section class="card">
+      <div class="card-topo"><h2>Chamados</h2><span class="contagem" id="contagem"></span></div>
+      <div class="rolagem">
+        <table>
+          <thead><tr><th>#</th><th>Chamado</th><th>Prioridade</th><th>Status</th><th>Técnico</th><th>Prazo (SLA)</th><th>Ações</th></tr></thead>
+          <tbody id="lista"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="lado">
+      <form class="card" id="novo">
+        <h2>Abrir chamado</h2>
+        <label for="titulo">Título</label><input id="titulo" required minlength="3" maxlength="120" value="Sem acesso à internet">
+        <label for="descricao">Descrição</label><textarea id="descricao" rows="2" required minlength="3" maxlength="2000">O cabo está conectado, mas não navega.</textarea>
+        <label for="prioridade">Prioridade</label><select id="prioridade"><option value="baixa">Baixa (72 h)</option><option value="media">Média (24 h)</option><option value="alta" selected>Alta (8 h)</option><option value="critica">Crítica (4 h)</option></select>
+        <label for="ativo">Equipamento</label><select id="ativo"><option value="">Nenhum</option></select>
+        <button type="submit" class="grande">Abrir chamado</button>
+      </form>
+      <div class="card"><h2>Minhas notificações</h2><div id="avisos" class="avisos"></div></div>
+    </aside>
+  </div>
 </main>
 <script src="/app.js"></script>
 </body>
