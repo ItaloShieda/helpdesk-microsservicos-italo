@@ -11,7 +11,7 @@ com as mesmas funcionalidades e a mesma segurança (veja o desafio em [DESAFIO.m
 ```mermaid
 flowchart TB
     Tela["Tela do HelpDesk (navegador)"] -->|"porta 8000"| Gateway
-    subgraph Docker["Docker Compose · rede interna, sem portas publicadas"]
+    subgraph Docker["Docker Compose (rede interna)"]
         Gateway["API Gateway<br>serve a tela e encaminha as rotas"]
         SU["Serviço de Usuários<br>login e cadastro"]
         SI["Serviço de Inventário<br>equipamentos"]
@@ -28,7 +28,9 @@ flowchart TB
         SU --> BU
         SI --> BI
         SC --> BC
-        Seg -.->|"somente leitura"| SU & SI & SC
+        Seg -.->|"somente leitura"| SU
+        Seg -.-> SI
+        Seg -.-> SC
     end
 ```
 
