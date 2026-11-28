@@ -36,7 +36,7 @@ flowchart TB
 
 | Contêiner | O que faz | Banco | Porta para fora |
 |---|---|---|---|
-| `gateway` | Único ponto de entrada. Serve a tela, encaminha cada rota para o serviço certo e mostra a saúde de todos. | não tem | **8000** |
+| `gateway` | Único ponto de entrada. Serve a tela, encaminha cada rota para o serviço certo, mostra a saúde de todos e tem um disjuntor (circuit breaker) para serviços fora do ar. | não tem | **8000** |
 | `usuarios` | Login (único lugar que cria tokens) e cadastro de usuários. | `banco_usuarios` | nenhuma |
 | `inventario` | Cadastro de equipamentos. Não depende de ninguém. | `banco_inventario` | nenhuma |
 | `chamados` | Chamados, comentários, SLA, painel e notificações. Confere técnico e equipamento por HTTP. | `banco_chamados` | nenhuma |
@@ -122,7 +122,7 @@ Todos usam a senha **`Helpdesk2026`** (dados de exemplo, só para aula).
 
 ## Testes
 
-Cada serviço tem os próprios testes (78 no total), incluindo os **testes de segurança** adaptados a cada um.
+Cada serviço tem os próprios testes (83 no total), incluindo os **testes de segurança** adaptados a cada um.
 Os testes do serviço de Chamados simulam os outros serviços, inclusive fora do ar e lentos.
 
 ```bash
@@ -153,6 +153,10 @@ dependências, e um job sobe tudo com `docker compose`, faz o fluxo completo, de
 | **Contêiner `segredo`** cria um segredo aleatório num volume, lido pelos serviços | `docker compose up --build` funciona sem criar `.env` e sem segredo no código. | Em produção, defina `JWT_SEGREDO` no `.env`. |
 | **Biblioteca `comum/`** (token, permissões, erros e cabeçalhos), copiada para dentro de cada imagem | A segurança é igual em todos os serviços, sem repetir código. | Uma mudança em `comum/` exige publicar de novo os serviços. |
 | **Timeout de 3 s** nas chamadas entre serviços, com erro **503** | Se um serviço cair, o outro responde rápido com uma mensagem clara em vez de travar. | O gateway espera 5 s, mais que os serviços, para a mensagem do Chamados chegar até a tela. |
+| **Disjuntor (circuit breaker) no gateway** | Depois que um serviço falha, o gateway responde 503 na hora por 5 s, sem esperar, e depois tenta de novo. Também impede que tentativas presas atrasem os outros serviços. | Por até alguns segundos depois de voltar, o serviço ainda aparece como fora do ar. |
+| **Tempo de conexão de 1 s** no gateway (a resposta pode levar até 5 s) e loop `asyncio` | Conectar na rede interna leva milissegundos; com o serviço parado, o gateway desiste em 1 s. No `uvloop`, as procuras de nome ficavam em fila, e um serviço parado atrasava os pedidos para os outros (medido nos testes). | — |
+| **Fuso de Brasília (`TZ`) nos contêineres** | Sem isso, o Docker usa UTC e o prazo do SLA aparecia 3 horas adiantado. | Para outro fuso, troque no `.env`. |
+| **Tela com tema claro/escuro e situação dos serviços ao vivo** | O topo mostra, a cada 5 s, quais serviços estão no ar (pelo `/saude`); o tema escolhido fica salvo no navegador. | — |
 | **Gateway em FastAPI + httpx**, que não conhece o segredo | Pequeno, fácil de ler e já serve a tela. Mesmo que seja invadido, não consegue criar tokens. | Mais um contêiner para manter. |
 | **Rede interna (`internal: true`)** | Os serviços não têm porta publicada nem acesso à internet; só o gateway fica nas duas redes. | Para depurar um serviço, é preciso entrar pelo gateway ou pelo `docker compose exec`. |
 | **O gateway sempre troca o `X-Forwarded-For`** | O limite de tentativas de login continua contando pelo endereço real de quem acessa, que o cliente não consegue falsificar. | — |
@@ -167,7 +171,7 @@ dependências, e um job sobe tudo com `docker compose`, faz o fluxo completo, de
 - Uma falha fica isolada: com o Inventário fora, login, usuários, lista de chamados, painel e
   chamados sem equipamento continuam funcionando.
 - Cada serviço só tem o código e as dependências de que precisa (o gateway nem tem banco nem PyJWT).
-- `/saude` no gateway mostra na hora quais serviços estão no ar.
+- A tela mostra ao vivo quais serviços estão no ar, e o gateway responde na hora quando um deles cai (disjuntor).
 
 **Ficou mais difícil**
 
