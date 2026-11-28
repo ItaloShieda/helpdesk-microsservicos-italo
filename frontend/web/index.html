@@ -98,9 +98,53 @@
   <div id="erro" class="alerta" role="alert"></div>
   <div class="kpis" id="kpis"></div>
 
-  <div class="grade">
+  <nav class="abas" id="abas" role="tablist" aria-label="Seções">
+    <button type="button" role="tab" data-aba="todos" aria-selected="true">Todos <span></span></button>
+    <button type="button" role="tab" data-aba="atrasados">Atrasados <span></span></button>
+    <button type="button" role="tab" data-aba="andamento">Em andamento <span></span></button>
+    <button type="button" role="tab" data-aba="concluidos">Concluídos <span></span></button>
+    <button type="button" role="tab" data-aba="graficos">Gráficos</button>
+    <button type="button" role="tab" data-aba="perfil">Meu perfil</button>
+  </nav>
+
+  <!-- Gráficos: barras desenhadas em SVG pelo app.js -->
+  <section class="graficos" id="painel-graficos" hidden>
+    <div class="card"><h2>Chamados por status</h2><div id="g-status"></div></div>
+    <div class="card"><h2>Chamados por prioridade</h2><div id="g-prioridade"></div></div>
+    <div class="card"><h2>Chamados por técnico</h2><div id="g-tecnico"></div></div>
+    <div class="card"><h2>Prazo (SLA) dos chamados não concluídos</h2><div id="g-prazo"></div></div>
+  </section>
+
+  <!-- Meu perfil: dados de quem entrou, resumo dos chamados e troca de senha -->
+  <section class="perfil" id="painel-perfil" hidden>
+    <div class="card perfil-dados">
+      <span class="avatar grande-avatar" id="perfil-avatar" aria-hidden="true"></span>
+      <h2 id="perfil-nome"></h2>
+      <p class="suave" id="perfil-email"></p>
+      <span class="pill s-aberto" id="perfil-perfil"></span>
+      <form id="form-senha" class="form-senha">
+        <h3>Trocar senha</h3>
+        <label for="senha-atual">Senha atual</label><input id="senha-atual" type="password" autocomplete="current-password" required>
+        <label for="senha-nova">Nova senha (letras e números)</label><input id="senha-nova" type="password" autocomplete="new-password" required minlength="8">
+        <button type="submit" class="grande">Salvar nova senha</button>
+        <div id="msg-senha" class="msg-senha" role="status"></div>
+      </form>
+    </div>
+    <div class="perfil-resumo">
+      <div class="kpis kpis-perfil" id="perfil-kpis"></div>
+      <div class="card">
+        <div class="card-topo"><h2 id="perfil-titulo-lista">Meus chamados</h2></div>
+        <div class="rolagem"><table>
+          <thead><tr><th>#</th><th>Chamado</th><th>Prioridade</th><th>Status</th><th>Prazo (SLA)</th></tr></thead>
+          <tbody id="perfil-lista"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grade" id="painel-chamados">
     <section class="card">
-      <div class="card-topo"><h2>Chamados</h2><span class="contagem" id="contagem"></span></div>
+      <div class="card-topo"><h2 id="titulo-lista">Chamados</h2><span class="contagem" id="contagem"></span></div>
       <div class="rolagem">
         <table>
           <thead><tr><th>#</th><th>Chamado</th><th>Prioridade</th><th>Status</th><th>Técnico</th><th>Prazo (SLA)</th><th>Ações</th></tr></thead>

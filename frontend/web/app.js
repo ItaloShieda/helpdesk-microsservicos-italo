@@ -15,8 +15,103 @@ const PAPEL = {
 };
 const SERVICOS = { usuarios: "Usuários", inventario: "Inventário", chamados: "Chamados" };
 
-let token = null, eu = null, usuarios = [], ativos = [];
-try { token = sessionStorage.getItem("token"); } catch (e) { token = null; }
+const PERFIL = { solicitante: "Solicitante", tecnico: "Técnico", admin: "Administrador" };
+
+let token = null, eu = null, usuarios = [], ativos = [], todos = [], tecnicos = [], aba = "todos";
+try { token = sessionStorage.getItem("token"); aba = sessionStorage.getItem("aba") || "todos"; } catch (e) { token = null; }
+
+// ---------- abas de chamados ----------
+
+const naoConcluido = (c) => c.status === "aberto" || c.status === "em_atendimento";
+const atrasado = (c) => naoConcluido(c) && new Date(c.prazo_sla) < new Date();
+const FILTROS = {
+  todos: { titulo: "Todos os chamados", vazio: "Nenhum chamado por aqui.", f: () => true },
+  atrasados: { titulo: "Chamados atrasados", vazio: "Nenhum chamado atrasado.", f: atrasado },
+  andamento: { titulo: "Chamados em andamento", vazio: "Nenhum chamado em andamento.", f: naoConcluido },
+  concluidos: { titulo: "Chamados concluídos", vazio: "Nenhum chamado concluído ainda.", f: (c) => !naoConcluido(c) },
+};
+
+function celulasBasicas(c) {
+  return `<td class="num">${esc(c.id)}</td>
+    <td><b>${esc(c.titulo)}</b><small>${esc(nome(c.solicitante_id))}</small></td>
+    <td><span class="prio p-${esc(c.prioridade)}">${esc(PRIORIDADE[c.prioridade] || c.prioridade)}</span></td>
+    <td><span class="pill s-${esc(c.status)}">${esc(ROTULO[c.status])}</span></td>`;
+}
+const celulaPrazo = (c) => `<td class="prazo">${esc(fmt(c.prazo_sla))}${atrasado(c) ? '<span class="tag-atraso">atrasado</span>' : ""}</td>`;
+
+function desenharLista() {
+  const filtro = FILTROS[aba] || FILTROS.todos;
+  const lista = todos.filter(filtro.f);
+  $("titulo-lista").textContent = filtro.titulo;
+  $("contagem").textContent = lista.length === 1 ? "1 chamado" : `${lista.length} chamados`;
+  $("lista").innerHTML = lista.map((c) => `<tr>${celulasBasicas(c)}
+    <td>${c.tecnico_id ? pessoa(nome(c.tecnico_id)) : '<span class="suave">—</span>'}</td>
+    ${celulaPrazo(c)}
+    <td><div class="acoes">${acoes(c, tecnicos)}</div></td></tr>`).join("")
+    || `<tr><td colspan="7" class="vazio">${esc(filtro.vazio)}</td></tr>`;
+  document.querySelectorAll("#abas [data-aba]").forEach((b) => {
+    const f = FILTROS[b.dataset.aba];
+    if (f) b.querySelector("span").textContent = todos.filter(f.f).length;
+  });
+}
+
+function mostrarAba(nome) {
+  aba = nome;
+  try { sessionStorage.setItem("aba", nome); } catch (e) {}
+  document.querySelectorAll("#abas [data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === nome)));
+  $("painel-chamados").hidden = nome === "graficos" || nome === "perfil";
+  $("painel-graficos").hidden = nome !== "graficos";
+  $("painel-perfil").hidden = nome !== "perfil";
+  desenharLista();
+}
+
+// ---------- gráficos (barras horizontais em SVG, uma cor só) ----------
+
+function barras(id, titulo, itens) {
+  const max = Math.max(1, ...itens.map(([, v]) => v));
+  const alturaLinha = 36, rotulo = 140, comprimento = 300, w = rotulo + comprimento + 44, h = itens.length * alturaLinha;
+  const linhas = itens.map(([texto, valor], i) => {
+    const y = i * alturaLinha + 10, tam = (valor / max) * comprimento;
+    // ponta da barra arredondada; o lado do eixo fica reto
+    const barra = tam > 0 ? `<path class="g-barra" d="M${rotulo} ${y}h${Math.max(tam - 4, 0)}a4 4 0 0 1 4 4v8a4 4 0 0 1 -4 4h${-Math.max(tam - 4, 0)}z"/>` : "";
+    return `<g class="g-linha"><title>${esc(texto)}: ${esc(valor)}</title>
+      <rect class="g-alvo" x="0" y="${y - 8}" width="${w}" height="${alturaLinha}"/>
+      <text class="g-rotulo" x="${rotulo - 12}" y="${y + 12}" text-anchor="end">${esc(texto)}</text>
+      ${barra}<text class="g-numero" x="${rotulo + tam + 8}" y="${y + 12}">${esc(valor)}</text></g>`;
+  }).join("");
+  $(id).innerHTML = `<svg class="grafico" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(titulo)}">
+    <line class="g-eixo" x1="${rotulo}" y1="0" x2="${rotulo}" y2="${h}"/>${linhas}</svg>`;
+}
+
+function desenharGraficos() {
+  const conta = (f) => todos.filter(f).length;
+  barras("g-status", "Chamados por status", Object.entries(ROTULO).map(([s, r]) => [r[0].toUpperCase() + r.slice(1), conta((c) => c.status === s)]));
+  barras("g-prioridade", "Chamados por prioridade", ["critica", "alta", "media", "baixa"]
+    .map((p) => [PRIORIDADE[p][0].toUpperCase() + PRIORIDADE[p].slice(1), conta((c) => c.prioridade === p)]));
+  barras("g-tecnico", "Chamados por técnico", [...tecnicos.map((t) => [t.nome, conta((c) => c.tecnico_id === t.id)]),
+    ["Sem técnico", conta((c) => !c.tecnico_id)]]);
+  barras("g-prazo", "Prazo dos chamados não concluídos", [["Dentro do prazo", conta((c) => naoConcluido(c) && !atrasado(c))], ["Atrasados", conta(atrasado)]]);
+}
+
+// ---------- meu perfil ----------
+
+function desenharPerfil() {
+  $("perfil-avatar").textContent = iniciais(eu.nome);
+  $("perfil-nome").textContent = eu.nome;
+  $("perfil-email").textContent = eu.email || "";
+  $("perfil-perfil").textContent = PERFIL[eu.perfil] || eu.perfil;
+  // técnico: os chamados atribuídos a ele; os outros perfis: os chamados que abriram
+  const ehTecnico = eu.perfil === "tecnico";
+  const meus = todos.filter((c) => (ehTecnico ? c.tecnico_id : c.solicitante_id) === eu.id);
+  $("perfil-titulo-lista").textContent = ehTecnico ? "Chamados atribuídos a mim" : "Chamados que eu abri";
+  $("perfil-kpis").innerHTML = [
+    ["Meus chamados", meus.length, "k-total"], ["Em andamento", meus.filter(naoConcluido).length, "k-atendimento"],
+    ["Concluídos", meus.filter((c) => !naoConcluido(c)).length, "k-resolvido"],
+    ["Atrasados", meus.filter(atrasado).length, meus.some(atrasado) ? "k-atrasado critico" : "k-atrasado"],
+  ].map(([t, v, classe]) => `<div class="kpi ${classe}"><small>${esc(t)}</small><b>${esc(v)}</b></div>`).join("");
+  $("perfil-lista").innerHTML = meus.map((c) => `<tr>${celulasBasicas(c)}${celulaPrazo(c)}</tr>`).join("")
+    || '<tr><td colspan="5" class="vazio">Nenhum chamado seu ainda.</td></tr>';
+}
 
 async function req(metodo, caminho, corpo) {
   const cab = { "Content-Type": "application/json" };
@@ -63,17 +158,11 @@ async function carregar() {
     ["Atrasados", painel.atrasados, painel.atrasados ? "k-atrasado critico" : "k-atrasado"],
   ].map(([t, v, classe]) => `<div class="kpi ${classe}"><small>${esc(t)}</small><b>${esc(v)}</b></div>`).join("");
 
-  $("contagem").textContent = chamados.length === 1 ? "1 chamado" : `${chamados.length} chamados`;
-  const tecnicos = usuarios.filter((u) => u.perfil === "tecnico");
-  $("lista").innerHTML = chamados.map((c) => `<tr>
-    <td class="num">${esc(c.id)}</td>
-    <td><b>${esc(c.titulo)}</b><small>${esc(nome(c.solicitante_id))}</small></td>
-    <td><span class="prio p-${esc(c.prioridade)}">${esc(PRIORIDADE[c.prioridade] || c.prioridade)}</span></td>
-    <td><span class="pill s-${esc(c.status)}">${esc(ROTULO[c.status])}</span></td>
-    <td>${c.tecnico_id ? pessoa(nome(c.tecnico_id)) : '<span class="suave">—</span>'}</td>
-    <td class="prazo">${esc(fmt(c.prazo_sla))}</td>
-    <td><div class="acoes">${acoes(c, tecnicos)}</div></td></tr>`).join("")
-    || '<tr><td colspan="7" class="vazio">Nenhum chamado por aqui.</td></tr>';
+  todos = chamados;
+  tecnicos = usuarios.filter((u) => u.perfil === "tecnico");
+  desenharLista();
+  desenharGraficos();
+  desenharPerfil();
 
   $("avisos").innerHTML = avisos.slice().reverse().slice(0, 6).map((a) =>
     `<div class="aviso a-${esc(a.tipo)}"><b>${esc(AVISO[a.tipo] || a.tipo)}</b><span>${esc(a.mensagem)}</span><small>${esc(fmt(a.criada_em))}</small></div>`).join("")
@@ -149,6 +238,23 @@ document.querySelectorAll(".conta").forEach((b) => b.addEventListener("click", (
 }));
 
 $("sair").addEventListener("click", sair);
+
+$("abas").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-aba]");
+  if (b) mostrarAba(b.dataset.aba);
+});
+
+$("form-senha").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("msg-senha");
+  msg.className = "msg-senha"; msg.textContent = "";
+  try {
+    await req("PATCH", "/auth/senha", { senha_atual: $("senha-atual").value, senha_nova: $("senha-nova").value });
+    e.target.reset(); msg.textContent = "Senha alterada com sucesso."; msg.classList.add("ok");
+  } catch (err) { msg.textContent = err.message; msg.classList.add("falha"); }
+});
+
+mostrarAba(FILTROS[aba] || aba === "graficos" || aba === "perfil" ? aba : "todos");
 
 atualizarSaude();
 setInterval(atualizarSaude, 5000);
