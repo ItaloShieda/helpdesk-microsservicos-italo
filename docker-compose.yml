@@ -30,6 +30,7 @@ x-ambiente: &ambiente
   TOKEN_MINUTOS: ${TOKEN_MINUTOS:-60}
   DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
   DOCS: ${DOCS:-1}
+  TZ: ${TZ:-America/Sao_Paulo}         # fuso das datas (prazo do SLA); sem isso, o Docker usa UTC
 
 services:
   # Roda uma vez e termina: cria um segredo aleatório para os tokens (se ainda
