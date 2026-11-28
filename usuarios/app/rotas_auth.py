@@ -1,8 +1,9 @@
 """Login. É o único lugar do sistema que cria tokens."""
+import re
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app import limite, senhas, servico
@@ -46,6 +47,31 @@ def login(dados: Login, request: Request, db: Session = Depends(get_db)):
     limite.limpar(chave)
     token, expira = tokens.criar(usuario.id, usuario.perfil)
     return TokenSaida(access_token=token, expira_em=expira, usuario=UsuarioSaida.model_validate(usuario))
+
+
+class TrocaDeSenha(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    senha_atual: str = Field(min_length=1, max_length=128)
+    senha_nova: str = Field(min_length=8, max_length=128)
+
+    @field_validator("senha_nova")
+    @classmethod
+    def senha_forte(cls, senha: str) -> str:
+        if not (re.search(r"[A-Za-z]", senha) and re.search(r"\d", senha)):
+            raise ValueError("A senha precisa ter letras e números.")
+        return senha
+
+
+@router.patch("/senha", status_code=204)
+def trocar_senha(dados: TrocaDeSenha, logado: UsuarioLogado = Depends(usuario_atual), db: Session = Depends(get_db)):
+    """Cada usuário troca a própria senha, confirmando a senha atual."""
+    usuario = db.get(Usuario, logado.id)
+    if usuario is None or not usuario.ativo:
+        raise NAO_AUTENTICADO
+    if not senhas.conferir(dados.senha_atual, usuario.senha_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "A senha atual está errada.")
+    usuario.senha_hash = senhas.gerar_hash(dados.senha_nova)
+    db.commit()
 
 
 @router.get("/eu", response_model=UsuarioSaida)

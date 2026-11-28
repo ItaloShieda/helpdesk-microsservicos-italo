@@ -31,3 +31,18 @@ def test_lista_publica_nao_mostra_email(cliente, contas):
 
 def test_eu_mostra_os_proprios_dados(cliente, contas):
     assert cliente.get("/auth/eu", headers=contas["ana"]["headers"]).json()["email"] == "ana@x.com"
+
+
+def test_trocar_a_propria_senha(cliente, contas):
+    h = contas["ana"]["headers"]
+    r = cliente.patch("/auth/senha", headers=h, json={"senha_atual": "Senha123", "senha_nova": "NovaSenha456"})
+    assert r.status_code == 204
+    assert cliente.post("/auth/login", json={"email": "ana@x.com", "senha": "Senha123"}).status_code == 401
+    assert cliente.post("/auth/login", json={"email": "ana@x.com", "senha": "NovaSenha456"}).status_code == 200
+
+
+def test_trocar_senha_exige_a_senha_atual_e_senha_forte(cliente, contas):
+    h = contas["ana"]["headers"]
+    assert cliente.patch("/auth/senha", headers=h, json={"senha_atual": "errada", "senha_nova": "NovaSenha456"}).status_code == 400
+    assert cliente.patch("/auth/senha", headers=h, json={"senha_atual": "Senha123", "senha_nova": "fraca"}).status_code == 422
+    assert cliente.patch("/auth/senha", json={"senha_atual": "Senha123", "senha_nova": "NovaSenha456"}).status_code == 401
