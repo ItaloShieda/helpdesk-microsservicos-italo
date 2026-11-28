@@ -30,33 +30,64 @@
 </header>
 
 <div class="entrada" id="tela-login">
-  <section class="destaque">
-    <span class="etiqueta">Central de suporte de TI</span>
-    <h1>Suporte que<br><em>não para</em>.</h1>
-    <p>Usuários, Inventário e Chamados rodam cada um no seu serviço, com o seu próprio banco.
-       Se um cair, o resto continua atendendo.</p>
-    <ul class="pontos">
-      <li><b>3</b>serviços independentes</li>
-      <li><b>1</b>porta de entrada: o gateway</li>
-      <li><b>0</b>bancos compartilhados</li>
-    </ul>
-  </section>
+  <!-- Fundo ilustrado: céu com uma rede de computadores e uma fileira de servidores -->
+  <svg class="cena" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g class="rede">
+      <path d="M140 170 L330 120 L520 210 L700 140 M330 120 L380 300 L520 210 M980 110 L1150 190 L1320 120 M1150 190 L1100 330 M980 110 L860 230"/>
+      <circle cx="140" cy="170" r="5"/><circle cx="330" cy="120" r="7"/><circle cx="520" cy="210" r="5"/>
+      <circle cx="700" cy="140" r="4"/><circle cx="380" cy="300" r="4"/><circle cx="980" cy="110" r="6"/>
+      <circle cx="1150" cy="190" r="7"/><circle cx="1320" cy="120" r="4"/><circle cx="1100" cy="330" r="5"/>
+      <circle cx="860" cy="230" r="4"/>
+    </g>
+    <g class="estrelas">
+      <circle cx="80" cy="60" r="1.5"/><circle cx="260" cy="40" r="1"/><circle cx="610" cy="70" r="1.5"/>
+      <circle cx="820" cy="40" r="1"/><circle cx="1250" cy="50" r="1.5"/><circle cx="1400" cy="230" r="1"/>
+      <circle cx="40" cy="330" r="1"/><circle cx="760" cy="300" r="1.5"/>
+    </g>
+    <path class="morro-fundo" d="M0 560 Q240 480 480 540 T960 520 T1440 500 V800 H0 Z"/>
+    <g class="servidores-fundo">
+      <rect x="60" y="470" width="90" height="140" rx="6"/><rect x="170" y="430" width="110" height="180" rx="6"/>
+      <rect x="1150" y="440" width="100" height="170" rx="6"/><rect x="1270" y="480" width="90" height="130" rx="6"/>
+    </g>
+    <path class="morro-frente" d="M0 650 Q300 590 620 640 T1180 620 T1440 640 V800 H0 Z"/>
+    <g class="servidores">
+      <rect x="0" y="560" width="120" height="240" rx="8"/><rect x="1320" y="540" width="130" height="260" rx="8"/>
+      <rect x="140" y="600" width="100" height="200" rx="8"/><rect x="1200" y="590" width="100" height="210" rx="8"/>
+    </g>
+    <g class="leds">
+      <circle cx="24" cy="590" r="3"/><circle cx="24" cy="630" r="3"/><circle cx="24" cy="670" r="3"/>
+      <circle cx="164" cy="630" r="3"/><circle cx="164" cy="670" r="3"/><circle cx="1344" cy="570" r="3"/>
+      <circle cx="1344" cy="610" r="3"/><circle cx="1224" cy="620" r="3"/><circle cx="1224" cy="660" r="3"/>
+    </g>
+    <g class="ranhuras">
+      <path d="M40 590H100M40 630H100M40 670H100M180 630H225M180 670H225M1364 570H1430M1364 610H1430M1244 620H1285M1244 660H1285"/>
+    </g>
+  </svg>
 
-  <form class="card login" id="login">
-    <h2>Entrar</h2>
-    <p class="suave">Use seu e-mail e senha.</p>
-    <label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required value="carla@empresa.com">
-    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
-    <button type="submit" class="grande">Entrar</button>
-    <div id="erro-login" class="erro" role="alert"></div>
-    <div class="contas">
-      <span>Contas de exemplo:</span>
-      <button type="button" class="conta" data-email="carla@empresa.com">Carla · técnica</button>
-      <button type="button" class="conta" data-email="ana@empresa.com">Ana · solicitante</button>
-      <button type="button" class="conta" data-email="admin@empresa.com">Admin</button>
+  <form class="cartao-login" id="login">
+    <div class="cartao-topo">
+      <span class="icone" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="2.5" y="13" width="4" height="6" rx="1.5"/><rect x="17.5" y="13" width="4" height="6" rx="1.5"/><path d="M19.5 19c0 1.5-1.5 2.5-4 2.5h-2"/></svg>
+      </span>
+      <h1>Bem-vindo ao HelpDesk</h1>
+      <p>Central de suporte de TI. Abra chamados, acompanhe o atendimento e fale com a equipe técnica.</p>
     </div>
-    <p class="dica">A senha é a definida em <code>SENHA_EXEMPLO</code> (veja o README).</p>
+    <div class="cartao-corpo">
+      <h2>Acesso ao sistema</h2>
+      <label for="email">E-mail corporativo</label><input id="email" type="email" autocomplete="username" required value="carla@empresa.com">
+      <label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required>
+      <button type="submit" class="entrar">Entrar</button>
+      <div id="erro-login" class="erro" role="alert"></div>
+      <div class="contas">
+        <span>Contas de teste:</span>
+        <button type="button" class="conta" data-email="carla@empresa.com">Carla · técnica</button>
+        <button type="button" class="conta" data-email="ana@empresa.com">Ana · solicitante</button>
+        <button type="button" class="conta" data-email="admin@empresa.com">Admin</button>
+      </div>
+      <p class="dica">Esqueceu a senha? Fale com a TI pelo ramal 2026.</p>
+    </div>
   </form>
+  <p class="rodape-login">HelpDesk TI · Departamento de Tecnologia</p>
 </div>
 
 <main id="tela-sistema" hidden>
