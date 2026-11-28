@@ -1,22 +1,126 @@
+# HelpDesk TI em microsserviços: `docker compose up --build` sobe tudo.
+#
+# Só o gateway publica porta (8000). Os serviços e os bancos ficam numa rede
+# interna do Docker, sem acesso de fora e sem acesso à internet.
+# Os valores ${...} vêm do arquivo .env (opcional; veja .env.example).
+
+# Proteções iguais às do monólito, aplicadas a todos os contêineres
+x-protecoes: &protecoes
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+# O que os serviços de Usuários, Inventário e Chamados têm em comum
+x-servico: &servico
+  <<: *protecoes
+  networks:
+    - interna
+  depends_on:
+    segredo:
+      condition: service_completed_successfully
+
+x-ambiente: &ambiente
+  JWT_SEGREDO: ${JWT_SEGREDO:-}        # do .env; se ficar vazio, usa o arquivo abaixo
+  JWT_SEGREDO_ARQUIVO: /segredo/jwt    # criado pelo contêiner "segredo"
+  TOKEN_MINUTOS: ${TOKEN_MINUTOS:-60}
+  DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
+  DOCS: ${DOCS:-1}
+
 services:
-  helpdesk:
-    build: .
-    ports:
-      - "127.0.0.1:8000:8000"   # só acessível pelo próprio computador
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      DADOS_EXEMPLO: ${DADOS_EXEMPLO:-1}
+  # Roda uma vez e termina: cria um segredo aleatório para os tokens (se ainda
+  # não existir) num volume que os serviços leem em modo somente leitura.
+  segredo:
+    image: python:3.12-slim
+    command:
+      - python
+      - -c
+      - |
+        import os, secrets
+        caminho = "/segredo/jwt"
+        if not os.path.exists(caminho):
+            with open(caminho, "w") as arquivo:
+                arquivo.write(secrets.token_urlsafe(48))
+            os.chmod(caminho, 0o444)
     volumes:
-      - dados:/dados
+      - segredo:/segredo
+    network_mode: none
     read_only: true
-    tmpfs:
-      - /tmp
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
 
+  usuarios:
+    <<: *servico
+    build:
+      context: .
+      dockerfile: usuarios/Dockerfile
+    environment:
+      <<: *ambiente
+      SENHA_EXEMPLO: ${SENHA_EXEMPLO:-Helpdesk2026}
+    volumes:
+      - banco_usuarios:/dados
+      - segredo:/segredo:ro
+
+  inventario:
+    <<: *servico
+    build:
+      context: .
+      dockerfile: inventario/Dockerfile
+    environment:
+      <<: *ambiente
+    volumes:
+      - banco_inventario:/dados
+      - segredo:/segredo:ro
+
+  chamados:
+    <<: *servico
+    build:
+      context: .
+      dockerfile: chamados/Dockerfile
+    environment:
+      <<: *ambiente
+      USUARIOS_URL: http://usuarios:8000
+      INVENTARIO_URL: http://inventario:8000
+      TIMEOUT_SEGUNDOS: 3
+    volumes:
+      - banco_chamados:/dados
+      - segredo:/segredo:ro
+
+  # O único ponto de entrada. Não recebe o segredo dos tokens.
+  gateway:
+    <<: *protecoes
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"   # só acessível pelo próprio computador
+    environment:
+      USUARIOS_URL: http://usuarios:8000
+      INVENTARIO_URL: http://inventario:8000
+      CHAMADOS_URL: http://chamados:8000
+      DOCS: ${DOCS:-1}
+    networks:
+      - interna
+      - externa
+    depends_on:
+      - usuarios
+      - inventario
+      - chamados
+
+networks:
+  interna:
+    internal: true   # rede só entre os contêineres
+  externa:
+
+# Um banco (volume) por serviço, mais o volume do segredo
 volumes:
-  dados:
+  banco_usuarios:
+  banco_inventario:
+  banco_chamados:
+  segredo:
