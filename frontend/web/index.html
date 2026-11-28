@@ -108,6 +108,7 @@
     <button type="button" role="tab" data-aba="andamento">Em andamento <span></span></button>
     <button type="button" role="tab" data-aba="concluidos">Concluídos <span></span></button>
     <button type="button" role="tab" data-aba="graficos">Gráficos</button>
+    <button type="button" role="tab" data-aba="inventario">Inventário <span></span></button>
     <button type="button" role="tab" data-aba="perfil">Meu perfil</button>
   </nav>
 
@@ -144,6 +145,37 @@
         </table></div>
       </div>
     </div>
+  </section>
+
+  <!-- Inventário: lista de equipamentos e cadastro (só técnicos e administradores) -->
+  <section class="grade" id="painel-inventario" hidden>
+    <div class="card">
+      <div class="card-topo"><h2>Equipamentos</h2><span class="contagem" id="contagem-ativos"></span></div>
+      <div class="rolagem"><table>
+        <thead><tr><th>#</th><th>Patrimônio</th><th>Tipo</th><th>Descrição</th><th>Setor</th></tr></thead>
+        <tbody id="lista-ativos"></tbody>
+      </table></div>
+    </div>
+    <aside class="lado">
+      <form class="card" id="novo-ativo">
+        <h2>Cadastrar equipamento</h2>
+        <label for="ativo-patrimonio">Patrimônio</label>
+        <input id="ativo-patrimonio" required minlength="3" maxlength="30" pattern="[A-Za-z0-9\-]+" placeholder="PAT-0004" title="Letras, números e hífen">
+        <label for="ativo-tipo">Tipo</label>
+        <select id="ativo-tipo">
+          <option value="computador">Computador</option><option value="notebook">Notebook</option>
+          <option value="impressora">Impressora</option><option value="rede">Rede</option><option value="outro">Outro</option>
+        </select>
+        <label for="ativo-descricao">Descrição</label><input id="ativo-descricao" required minlength="2" maxlength="200" placeholder="Monitor Dell 24 polegadas">
+        <label for="ativo-setor">Setor</label><input id="ativo-setor" required minlength="2" maxlength="80" placeholder="Financeiro">
+        <button type="submit" class="grande">Cadastrar</button>
+        <div id="msg-ativo" class="msg-senha" role="status"></div>
+      </form>
+      <div class="card" id="aviso-ativo" hidden>
+        <h2>Cadastrar equipamento</h2>
+        <p class="suave">Só técnicos e administradores cadastram equipamentos. Se faltar algum, fale com a TI.</p>
+      </div>
+    </aside>
   </section>
 
   <div class="grade" id="painel-chamados">

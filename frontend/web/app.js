@@ -59,9 +59,10 @@ function mostrarAba(nome) {
   aba = nome;
   try { sessionStorage.setItem("aba", nome); } catch (e) {}
   document.querySelectorAll("#abas [data-aba]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.aba === nome)));
-  $("painel-chamados").hidden = nome === "graficos" || nome === "perfil";
+  $("painel-chamados").hidden = !FILTROS[nome];
   $("painel-graficos").hidden = nome !== "graficos";
   $("painel-perfil").hidden = nome !== "perfil";
+  $("painel-inventario").hidden = nome !== "inventario";
   desenharLista();
 }
 
@@ -91,6 +92,21 @@ function desenharGraficos() {
   barras("g-tecnico", "Chamados por técnico", [...tecnicos.map((t) => [t.nome, conta((c) => c.tecnico_id === t.id)]),
     ["Sem técnico", conta((c) => !c.tecnico_id)]]);
   barras("g-prazo", "Prazo dos chamados não concluídos", [["Dentro do prazo", conta((c) => naoConcluido(c) && !atrasado(c))], ["Atrasados", conta(atrasado)]]);
+}
+
+// ---------- inventário ----------
+
+const TIPO = { computador: "Computador", notebook: "Notebook", impressora: "Impressora", rede: "Rede", outro: "Outro" };
+
+function desenharInventario() {
+  $("contagem-ativos").textContent = ativos.length === 1 ? "1 equipamento" : `${ativos.length} equipamentos`;
+  $("lista-ativos").innerHTML = ativos.map((a) => `<tr><td class="num">${esc(a.id)}</td><td><b>${esc(a.patrimonio)}</b></td>
+    <td>${esc(TIPO[a.tipo] || a.tipo)}</td><td>${esc(a.descricao)}</td><td>${esc(a.setor)}</td></tr>`).join("")
+    || '<tr><td colspan="5" class="vazio">Nenhum equipamento (ou o Inventário está fora do ar).</td></tr>';
+  document.querySelector('#abas [data-aba="inventario"] span').textContent = ativos.length;
+  // o cadastro só aparece para quem pode cadastrar
+  $("novo-ativo").hidden = !equipe();
+  $("aviso-ativo").hidden = equipe();
 }
 
 // ---------- meu perfil ----------
@@ -163,6 +179,7 @@ async function carregar() {
   desenharLista();
   desenharGraficos();
   desenharPerfil();
+  desenharInventario();
 
   $("avisos").innerHTML = avisos.slice().reverse().slice(0, 6).map((a) =>
     `<div class="aviso a-${esc(a.tipo)}"><b>${esc(AVISO[a.tipo] || a.tipo)}</b><span>${esc(a.mensagem)}</span><small>${esc(fmt(a.criada_em))}</small></div>`).join("")
@@ -257,7 +274,22 @@ $("form-senha").addEventListener("submit", async (e) => {
   } catch (err) { msg.textContent = err.message; msg.classList.add("falha"); }
 });
 
-mostrarAba(FILTROS[aba] || aba === "graficos" || aba === "perfil" ? aba : "todos");
+$("novo-ativo").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("msg-ativo");
+  msg.className = "msg-senha"; msg.textContent = "";
+  try {
+    const novo = await req("POST", "/ativos", {
+      patrimonio: $("ativo-patrimonio").value, tipo: $("ativo-tipo").value,
+      descricao: $("ativo-descricao").value, setor: $("ativo-setor").value,
+    });
+    e.target.reset();
+    msg.textContent = `Equipamento ${novo.patrimonio} cadastrado.`; msg.classList.add("ok");
+    await carregar();
+  } catch (err) { msg.textContent = err.message; msg.classList.add("falha"); }
+});
+
+mostrarAba(FILTROS[aba] || ["graficos", "perfil", "inventario"].includes(aba) ? aba : "todos");
 
 atualizarSaude();
 setInterval(atualizarSaude, 5000);
