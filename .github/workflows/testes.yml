@@ -6,7 +6,32 @@ permissions:
   contents: read
 
 jobs:
-  testes:
+  # Cada serviço é testado sozinho, com as dependências dele
+  servico:
+    name: Testes de ${{ matrix.servico }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        servico: [usuarios, inventario, chamados, gateway]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r ${{ matrix.servico }}/requirements.txt -r requirements-dev.txt
+      - name: Testes (inclui testes de segurança)
+        working-directory: ${{ matrix.servico }}
+        run: pytest -q
+      - name: Dependências com falhas conhecidas
+        run: pip-audit -r ${{ matrix.servico }}/requirements.txt
+
+  # Sobe tudo com o Docker Compose e testa pelo gateway, como um usuário faria
+  ponta-a-ponta:
+    name: Docker Compose de ponta a ponta
+    needs: servico
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -15,8 +40,32 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: pip install -r requirements-dev.txt
-      - name: Testes (inclui testes de segurança)
-        run: pytest -q
-      - name: Dependências com falhas conhecidas
-        run: pip-audit -r requirements.txt
+      - run: pip install httpx==0.28.1
+      - name: Sobe todos os serviços
+        run: docker compose up --build --detach
+      - name: Espera todos ficarem no ar
+        run: |
+          for i in $(seq 1 60); do
+            if curl -s localhost:8000/saude | python -c "import json, sys; s = json.load(sys.stdin)['servicos']; sys.exit(set(s.values()) != {'no ar'})"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose ps; docker compose logs; exit 1
+      - run: docker compose ps
+      - name: Só o gateway publica porta
+        run: |
+          docker compose ps --format '{{.Service}} {{.Ports}}'
+          test "$(docker compose ps --format '{{.Ports}}' | grep -c -- '->')" = "1"
+      - name: Fluxo completo e segurança
+        run: python testes_integracao/teste_ponta_a_ponta.py
+      - name: Inventário fora do ar
+        run: |
+          docker compose stop inventario
+          python testes_integracao/teste_ponta_a_ponta.py --inventario-fora
+          docker compose start inventario
+      - name: Logs (se algo falhar)
+        if: failure()
+        run: docker compose logs
+      - run: docker compose down --volumes
+        if: always()
