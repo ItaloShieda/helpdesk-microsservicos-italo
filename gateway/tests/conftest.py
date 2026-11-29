@@ -10,7 +10,7 @@ PORTAS = {httpx.URL(base).port: nome for nome, (_, base) in DESTINOS.items()}
 
 
 class ServicosFalsos:
-    """Faz o papel dos três serviços: responde dizendo quem atendeu."""
+    """Faz o papel dos serviços e da tela: responde dizendo quem atendeu."""
 
     def __init__(self):
         self.fora_do_ar: set[str] = set()

@@ -31,9 +31,10 @@ SERVICOS = {
     "usuarios": ("Usuários", os.getenv("USUARIOS_URL", "http://localhost:8001")),
     "inventario": ("Inventário", os.getenv("INVENTARIO_URL", "http://localhost:8002")),
     "chamados": ("Chamados", os.getenv("CHAMADOS_URL", "http://localhost:8003")),
+    "notificacoes": ("Notificações", os.getenv("NOTIFICACOES_URL", "http://localhost:8004")),
 }
 # O contêiner da tela (Nginx com os arquivos estáticos)
-FRONTEND = ("Tela", os.getenv("FRONTEND_URL", "http://localhost:8004"))
+FRONTEND = ("Tela", os.getenv("FRONTEND_URL", "http://localhost:8005"))
 DESTINOS = {**SERVICOS, "frontend": FRONTEND}
 
 # Começo do caminho -> serviço que atende
@@ -42,7 +43,7 @@ ROTAS = {
     "usuarios": "usuarios",
     "ativos": "inventario",
     "chamados": "chamados",
-    "notificacoes": "chamados",
+    "notificacoes": "notificacoes",
 }
 
 TIMEOUT_SEGUNDOS = float(os.getenv("TIMEOUT_SEGUNDOS", "5"))

@@ -13,11 +13,11 @@ const PAPEL = {
   tecnico: "Equipe técnica · você vê e atende todos os chamados",
   admin: "Administração · acesso completo",
 };
-const SERVICOS = { usuarios: "Usuários", inventario: "Inventário", chamados: "Chamados" };
+const SERVICOS = { usuarios: "Usuários", inventario: "Inventário", chamados: "Chamados", notificacoes: "Notificações" };
 
 const PERFIL = { solicitante: "Solicitante", tecnico: "Técnico", admin: "Administrador" };
 
-let token = null, eu = null, usuarios = [], ativos = [], todos = [], tecnicos = [], aba = "todos";
+let token = null, eu = null, usuarios = [], ativos = [], notificacoes = [], todos = [], tecnicos = [], aba = "todos";
 try { token = sessionStorage.getItem("token"); aba = sessionStorage.getItem("aba") || "todos"; } catch (e) { token = null; }
 
 // ---------- abas de chamados ----------
@@ -195,7 +195,8 @@ async function req(metodo, caminho, corpo) {
 }
 
 function guardarToken(t) { token = t; try { t ? sessionStorage.setItem("token", t) : sessionStorage.removeItem("token"); } catch (e) {} }
-function sair() { guardarToken(null); eu = null; mostrar(false); }
+// Ao sair, apaga as listas guardadas: a próxima pessoa não vê os dados de quem saiu
+function sair() { guardarToken(null); eu = null; usuarios = []; ativos = []; notificacoes = []; mostrar(false); }
 function mostrar(logado) {
   $("tela-login").hidden = logado; $("tela-sistema").hidden = !logado; $("barra").hidden = !logado;
 }
@@ -206,15 +207,15 @@ const equipe = () => eu && (eu.perfil === "tecnico" || eu.perfil === "admin");
 
 async function carregar() {
   // Cada parte da tela carrega separada: se um serviço cair, o resto continua aparecendo.
-  // Usuários e equipamentos ficam com a última lista que chegou.
+  // Usuários, equipamentos e notificações ficam com a última lista que chegou.
   const avisosDeFalha = [];
   const tentar = (caminho, padrao) => req("GET", caminho).catch((e) => { avisosDeFalha.push(e.message); return padrao; });
   eu = await req("GET", "/auth/eu").catch((e) => { if (!eu) throw e; avisosDeFalha.push(e.message); return eu; });
   const [lista, listaAtivos, chamados, painel, avisos] = await Promise.all([
     tentar("/usuarios", usuarios), tentar("/ativos", ativos), tentar("/chamados", []),
-    tentar("/chamados/painel", { total: 0, por_status: {}, atrasados: 0 }), tentar("/notificacoes", []),
+    tentar("/chamados/painel", { total: 0, por_status: {}, atrasados: 0 }), tentar("/notificacoes", notificacoes),
   ]);
-  usuarios = lista; ativos = listaAtivos;
+  usuarios = lista; ativos = listaAtivos; notificacoes = avisos;
 
   $("quem").textContent = eu.nome;
   $("avatar").textContent = iniciais(eu.nome);

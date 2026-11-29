@@ -10,7 +10,7 @@ from tests.conftest import PORTAS
     ("/auth/login", "usuarios"), ("/auth/eu", "usuarios"), ("/usuarios", "usuarios"), ("/usuarios/3", "usuarios"),
     ("/ativos", "inventario"), ("/ativos/1", "inventario"),
     ("/chamados", "chamados"), ("/chamados/painel", "chamados"), ("/chamados/5/status", "chamados"),
-    ("/notificacoes", "chamados"),
+    ("/notificacoes", "notificacoes"),
 ])
 def test_encaminha_para_o_servico_certo(cliente, caminho, servico):
     r = cliente.get(caminho)
@@ -70,12 +70,13 @@ def test_disjuntor_tenta_de_novo_depois_da_pausa(cliente, servicos, monkeypatch)
 def test_saude_mostra_cada_servico(cliente, servicos):
     servicos.fora_do_ar.add("inventario")
     assert cliente.get("/saude").json() == {
-        "gateway": "no ar", "servicos": {"usuarios": "no ar", "inventario": "fora do ar", "chamados": "no ar", "frontend": "no ar"}}
+        "gateway": "no ar", "servicos": {"usuarios": "no ar", "inventario": "fora do ar", "chamados": "no ar",
+                                         "notificacoes": "no ar", "frontend": "no ar"}}
 
 
 def test_docs_junta_as_rotas_dos_servicos(cliente):
     paths = cliente.get("/openapi.json").json()["paths"]
-    assert set(paths) == {"/usuarios", "/inventario", "/chamados"}
+    assert set(paths) == {"/usuarios", "/inventario", "/chamados", "/notificacoes"}
 
 
 # ---------- segurança ----------

@@ -2,6 +2,7 @@
 #
 # Camadas separadas, cada uma no seu contêiner:
 #   tela (frontend, Nginx) -> gateway -> serviços (Python) -> bancos (PostgreSQL)
+# e uma fila de eventos (Redis): Chamados publica, Notificações lê.
 # Só o gateway publica porta (8000). O resto fica numa rede interna do Docker,
 # sem acesso de fora e sem acesso à internet.
 # Os valores ${...} vêm do arquivo .env (opcional; veja .env.example).
@@ -52,7 +53,7 @@ x-ambiente-banco: &ambiente-banco
   TZ: ${TZ:-America/Sao_Paulo}
 
 services:
-  # Roda uma vez e termina: cria os segredos aleatórios (token e senha dos bancos),
+  # Roda uma vez e termina: cria os segredos aleatórios (token, senha dos bancos e da fila),
   # se ainda não existirem, num volume que os outros contêineres leem.
   segredo:
     image: python:3.12-slim
@@ -61,7 +62,7 @@ services:
       - -c
       - |
         import os, secrets
-        for nome in ("jwt", "banco"):
+        for nome in ("jwt", "banco", "fila"):
             caminho = f"/segredo/{nome}"
             if not os.path.exists(caminho):
                 with open(caminho, "w") as arquivo:
@@ -104,6 +105,39 @@ services:
     volumes:
       - banco_chamados:/var/lib/postgresql/data
       - segredo:/segredo:ro
+
+  banco-notificacoes:
+    <<: *banco
+    environment:
+      <<: *ambiente-banco
+      POSTGRES_DB: notificacoes
+    volumes:
+      - banco_notificacoes:/var/lib/postgresql/data
+      - segredo:/segredo:ro
+
+  # ---------- fila de eventos (Chamados publica, Notificações lê) ----------
+
+  fila:
+    <<: *protecoes
+    image: redis:8.8-alpine
+    user: redis
+    # A senha vem do arquivo criado pelo "segredo". appendonly: os eventos sobrevivem a um reinício.
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$(cat /segredo/fila)" --appendonly yes
+    networks: [interna]
+    volumes:
+      - fila:/data
+      - segredo:/segredo:ro
+    depends_on:
+      segredo:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /segredo/fila)\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   # ---------- serviços (back-end) ----------
 
@@ -150,10 +184,31 @@ services:
       USUARIOS_URL: http://usuarios:8000
       INVENTARIO_URL: http://inventario:8000
       TIMEOUT_SEGUNDOS: 3
+      FILA_HOST: fila
     volumes:
       - segredo:/segredo:ro
     depends_on:
       banco-chamados:
+        condition: service_healthy
+      fila:
+        condition: service_healthy
+
+  notificacoes:
+    <<: *protecoes
+    build:
+      context: .
+      dockerfile: notificacoes/Dockerfile
+    networks: [interna]
+    environment:
+      <<: *ambiente
+      BANCO_HOST: banco-notificacoes
+      FILA_HOST: fila
+    volumes:
+      - segredo:/segredo:ro
+    depends_on:
+      banco-notificacoes:
+        condition: service_healthy
+      fila:
         condition: service_healthy
 
   # ---------- tela (front-end) ----------
@@ -176,6 +231,7 @@ services:
       USUARIOS_URL: http://usuarios:8000
       INVENTARIO_URL: http://inventario:8000
       CHAMADOS_URL: http://chamados:8000
+      NOTIFICACOES_URL: http://notificacoes:8000
       FRONTEND_URL: http://frontend:8080
       DOCS: ${DOCS:-1}
     networks:
@@ -185,6 +241,7 @@ services:
       - usuarios
       - inventario
       - chamados
+      - notificacoes
       - frontend
 
 networks:
@@ -192,9 +249,11 @@ networks:
     internal: true   # rede só entre os contêineres
   externa:
 
-# Os dados de cada banco ficam no seu próprio volume, mais o volume dos segredos
+# Os dados de cada banco ficam no seu próprio volume, mais o da fila e o dos segredos
 volumes:
   banco_usuarios:
   banco_inventario:
   banco_chamados:
+  banco_notificacoes:
+  fila:
   segredo:
