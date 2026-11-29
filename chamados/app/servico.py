@@ -1,8 +1,9 @@
 """Regras do serviço de chamados.
 
 As regras (SLA, transições de status e permissões) são as mesmas do monólito.
-O que mudou: técnico e equipamento são conferidos por HTTP (`clientes`), e
-quem está logado vem do token (`UsuarioLogado`), não do banco de usuários.
+O que mudou: técnico e equipamento são conferidos por HTTP (`clientes`), os avisos
+viraram eventos na fila (`eventos`) e quem está logado vem do token
+(`UsuarioLogado`), não do banco de usuários.
 
 Permissões:
 - solicitante: abre chamados e só vê, comenta e fecha os próprios;
@@ -13,7 +14,7 @@ from datetime import datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app import clientes, notificacoes, repositorio
+from app import clientes, eventos, repositorio
 from app.esquemas import ChamadoCriar, ComentarioCriar
 from app.modelos import Chamado, Comentario
 from comum.autenticacao import UsuarioLogado
@@ -48,16 +49,14 @@ def abrir(db: Session, dados: ChamadoCriar, usuario: UsuarioLogado) -> Chamado:
 
 
 def registrar(db: Session, dados: ChamadoCriar, solicitante_id: int) -> Chamado:
-    """Grava o chamado e avisa o solicitante (o equipamento já foi conferido)."""
+    """Grava o chamado e publica o evento (o equipamento já foi conferido)."""
     agora = datetime.now()
     chamado = repositorio.salvar(db, Chamado(
         **dados.model_dump(), solicitante_id=solicitante_id, status="aberto", criado_em=agora,
         prazo_sla=calcular_prazo(dados.prioridade, agora),
     ))
-    notificacoes.notificar(
-        db, "ChamadoAberto", solicitante_id,
-        f"Seu chamado #{chamado.id} foi aberto. Prazo: {chamado.prazo_sla:%d/%m %H:%M}.",
-    )
+    eventos.publicar("ChamadoAberto", chamado_id=chamado.id, solicitante_id=solicitante_id,
+                     prazo_sla=chamado.prazo_sla.isoformat())              # fila: Notificações avisa o solicitante
     return chamado
 
 
@@ -85,7 +84,7 @@ def atribuir(db: Session, chamado_id: int, tecnico_id: int, usuario: UsuarioLoga
     if chamado.status == "aberto":
         chamado.status = "em_atendimento"
     repositorio.salvar(db, chamado)
-    notificacoes.notificar(db, "ChamadoAtribuido", tecnico["id"], f"O chamado #{chamado.id} foi atribuído a você.")
+    eventos.publicar("ChamadoAtribuido", chamado_id=chamado.id, tecnico_id=tecnico["id"])   # fila: avisa o técnico
     return chamado
 
 
@@ -102,10 +101,8 @@ def mudar_status(db: Session, chamado_id: int, novo_status: str, usuario: Usuari
     chamado.status = novo_status
     repositorio.salvar(db, chamado)
     if novo_status == "resolvido":
-        notificacoes.notificar(
-            db, "ChamadoResolvido", chamado.solicitante_id,
-            f"Seu chamado #{chamado.id} foi resolvido. Confirme se está tudo certo.",
-        )
+        eventos.publicar("ChamadoResolvido", chamado_id=chamado.id,
+                         solicitante_id=chamado.solicitante_id)            # fila: avisa o solicitante
     return chamado
 
 

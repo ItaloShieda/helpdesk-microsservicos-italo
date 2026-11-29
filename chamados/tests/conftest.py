@@ -1,11 +1,14 @@
+import json
+
 import httpx
 import pytest
+import redis
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app import clientes
+from app import clientes, eventos
 from app.database import Base, get_db
 from app.main import app
 from comum import tokens
@@ -37,6 +40,27 @@ class ServicosFalsos:
         if servico == "inventario" and item_id in ATIVOS:
             return httpx.Response(200, json=ATIVOS[item_id])
         return httpx.Response(404, json={"detail": "Não encontrado."})
+
+
+class FilaFalsa:
+    """Faz o papel da fila (Redis): anota os eventos publicados."""
+
+    def __init__(self):
+        self.eventos: list[dict] = []
+        self.fora_do_ar = False
+
+    def xadd(self, nome, campos, **opcoes):
+        if self.fora_do_ar:
+            raise redis.ConnectionError("fila fora do ar")
+        self.eventos.append({"tipo": campos["tipo"], **json.loads(campos["dados"])})
+        return f"{len(self.eventos)}-0"
+
+
+@pytest.fixture(autouse=True)
+def fila(monkeypatch):
+    falsa = FilaFalsa()
+    monkeypatch.setattr(eventos, "fila", falsa)
+    return falsa
 
 
 @pytest.fixture

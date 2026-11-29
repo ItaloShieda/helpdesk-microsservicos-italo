@@ -38,13 +38,3 @@ class Comentario(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime)
 
     chamado: Mapped[Chamado] = relationship(back_populates="comentarios")
-
-
-class Notificacao(Base):
-    __tablename__ = "notificacoes"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    tipo: Mapped[str] = mapped_column(String(40))
-    destinatario_id: Mapped[int]
-    mensagem: Mapped[str] = mapped_column(String(300))
-    criada_em: Mapped[datetime] = mapped_column(DateTime)

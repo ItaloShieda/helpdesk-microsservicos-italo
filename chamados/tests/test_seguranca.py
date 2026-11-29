@@ -13,8 +13,7 @@ def abrir(cliente, h, **extra):
 # ---------- autenticação ----------
 
 def test_rotas_exigem_login(cliente):
-    for metodo, rota in [("get", "/chamados"), ("get", "/chamados/painel"), ("get", "/chamados/1"),
-                         ("get", "/notificacoes"), ("post", "/chamados")]:
+    for metodo, rota in [("get", "/chamados"), ("get", "/chamados/painel"), ("get", "/chamados/1"), ("post", "/chamados")]:
         assert getattr(cliente, metodo)(rota).status_code == 401, rota
 
 
@@ -62,11 +61,6 @@ def test_nao_da_para_comentar_em_nome_de_outro(cliente, contas):
     r = cliente.post(f"/chamados/{cid}/comentarios", headers=contas["ana"]["headers"],
                      json={"texto": "oi", "autor_id": contas["carla"]["id"]})
     assert r.status_code == 422
-
-
-def test_notificacoes_sao_so_do_proprio_usuario(cliente, contas):
-    abrir(cliente, contas["ana"]["headers"])
-    assert cliente.get("/notificacoes", headers=contas["bia"]["headers"]).json() == []
 
 
 # ---------- entrada ----------

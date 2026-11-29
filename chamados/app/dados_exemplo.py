@@ -6,7 +6,7 @@ na hora de subir os outros serviços podem ainda não estar no ar.
 """
 from sqlalchemy.orm import Session
 
-from app import notificacoes, repositorio, servico
+from app import eventos, repositorio, servico
 from app.esquemas import ChamadoCriar
 
 ANA, BRUNO, CARLA = 2, 3, 4      # ids no serviço de Usuários
@@ -24,4 +24,4 @@ def carregar(db: Session) -> None:
                                        prioridade="baixa"), BRUNO)
     c1.tecnico_id, c1.status = CARLA, "em_atendimento"
     repositorio.salvar(db, c1)
-    notificacoes.notificar(db, "ChamadoAtribuido", CARLA, f"O chamado #{c1.id} foi atribuído a você.")
+    eventos.publicar("ChamadoAtribuido", chamado_id=c1.id, tecnico_id=CARLA)

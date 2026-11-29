@@ -65,13 +65,3 @@ class Painel(BaseModel):
     total: int
     por_status: dict[str, int]
     atrasados: int
-
-
-class NotificacaoSaida(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    tipo: str
-    destinatario_id: int
-    mensagem: str
-    criada_em: datetime

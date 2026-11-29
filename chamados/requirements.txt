@@ -5,3 +5,4 @@ PyJWT==2.15.1
 pydantic==2.14.2
 httpx==0.28.1
 psycopg[binary]==3.3.8
+redis==8.1.0
