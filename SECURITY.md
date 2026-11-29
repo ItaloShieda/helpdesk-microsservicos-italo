@@ -9,8 +9,9 @@ que passam a ser necessárias quando há rede entre as partes.
 | Risco | Proteção |
 |---|---|
 | Acesso sem login | **Todo serviço confere o token** antes de responder, mesmo atrás do gateway. Só `/auth/login`, `/saude` e a tela são abertos. |
-| Acesso direto aos serviços | **Só o gateway publica porta** (8000, só em `127.0.0.1`). Usuários, Inventário, Chamados e os bancos ficam numa rede interna do Docker, sem portas e sem acesso à internet. |
+| Acesso direto aos serviços | **Só o gateway publica porta** (8000, só em `127.0.0.1`). Usuários, Inventário, Chamados, Notificações, a fila e os bancos ficam numa rede interna do Docker, sem portas e sem acesso à internet. |
 | Segredo dos tokens | Vem do `.env` (`JWT_SEGREDO`) ou é gerado ao subir pelo contêiner `segredo` e lido pelos serviços em modo somente leitura. Nunca está no código. O gateway não recebe o segredo. |
+| Fila de eventos | O Redis só aceita conexões com senha, gerada pelo contêiner `segredo` (fora do código), e roda sem root e com o sistema de arquivos somente leitura. Um evento fora do formato é descartado sem travar a fila, e um evento repetido não vira dois avisos. |
 | Chamadas entre serviços | O serviço de Chamados **repassa o token do usuário** (`Authorization`) ao chamar Usuários e Inventário, que conferem o token de novo. |
 | Serviço fora do ar | Toda chamada entre serviços tem **timeout** e vira um erro **503** claro, sem travar e sem expor detalhes internos. |
 | Cabeçalhos forjados | O gateway só repassa `Authorization`, `Content-Type` e `Accept`, e **sempre troca** o `X-Forwarded-For` pelo endereço real de quem acessa. |
