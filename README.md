@@ -194,6 +194,48 @@ chega depois que o serviço volta.
 | **Redis em vez de RabbitMQ** | Uma imagem pequena, sem painel nem configuração extra; o Redis Streams já tem grupo de leitura e confirmação. | Para filas mais complexas (roteamento, várias filas), o RabbitMQ seria melhor. |
 | **Dados de exemplo com ids combinados** (Ana é 2, Carla é 4, computador é 1...) | Cada serviço cria os seus dados ao subir, sem depender dos outros estarem no ar. | Os ids precisam ser os mesmos nos três `dados_exemplo.py`. |
 
+## Resumo das modificações
+
+**O que o desafio pede**
+
+| # | Requisito | Feito? | Como ficou |
+|---|---|---|---|
+| 1 | Três serviços separados | ✅ | `usuarios`, `inventario` e `chamados`, cada um com o seu projeto, Dockerfile e contêiner |
+| 2 | Um banco por serviço | ✅ | Um PostgreSQL por serviço, sem chave estrangeira entre bancos |
+| 3 | Comunicação pela rede | ✅ | Chamados confere técnico e equipamento com `GET /usuarios/{id}` e `GET /ativos/{id}` |
+| 4 | Tratamento de falhas | ✅ | Tempo limite de 3 s, erro 503 com mensagem clara e disjuntor no gateway |
+| 5 | API Gateway na porta 8000 | ✅ | Único ponto de entrada; a tela continua no mesmo endereço |
+| 6 | Tudo sobe com um comando | ✅ | `docker compose up --build`, sem ajuste manual |
+| 7 | Mesmas funcionalidades | ✅ | Abrir, atribuir, mudar status, comentar e painel, com as mesmas regras de SLA e de status |
+| 8 | Segurança mantida | ✅ | Todo serviço confere o token e repassa ao chamar outro; só o gateway tem porta; segredos fora do código; testes de segurança em cada serviço |
+| 9 | README com diagrama, como rodar e decisões | ✅ | Este arquivo |
+
+**Bônus**
+
+| Bônus | Feito? | Como ficou |
+|---|---|---|
+| Notificações por evento | ✅ | Chamados publica `ChamadoAberto`, `ChamadoAtribuido` e `ChamadoResolvido` numa fila (Redis); o serviço de Notificações lê e grava os avisos |
+| Testes por serviço | ✅ | 99 testes, separados por serviço, no GitHub Actions, e um teste de ponta a ponta com o Docker Compose |
+| Rota de saúde | ✅ | `GET /saude` em cada serviço; o gateway mostra quais estão no ar |
+
+**O que acrescentei além do pedido**
+
+| O que | Onde |
+|---|---|
+| Tela num contêiner próprio (Nginx), separada do back-end | `frontend/` |
+| Tela de login nova | tela inicial |
+| Abas Atrasados, Em andamento e Concluídos | tela principal |
+| Gráficos por status, prioridade, técnico e prazo | aba Gráficos |
+| Cadastro de equipamentos, com filtro por setor | aba Inventário |
+| Cadastro de usuários (só administrador) | aba Usuários |
+| Perfil com o resumo dos próprios chamados e troca de senha (`PATCH /auth/senha`) | aba Meu perfil |
+| Detalhe do chamado com os comentários | clique no título do chamado |
+| Tema claro e escuro | botão de sol e lua, no topo |
+| Situação dos serviços ao vivo | indicador *Serviços*, no topo |
+| Rede interna, contêineres sem root e com sistema de arquivos somente leitura | `docker-compose.yml` |
+| Contêiner `segredo`, que cria as senhas e o segredo dos tokens ao subir | `docker-compose.yml` |
+| Conferência das dependências (`pip-audit`) e atualizações automáticas (Dependabot) | `.github/` |
+
 ## O que mudou em relação ao monólito
 
 **Ficou melhor**
