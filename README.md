@@ -1,6 +1,6 @@
 # HelpDesk TI · versão em microsserviços
 
-> **Vídeo de demonstração:** [COLE AQUI O LINK DO VÍDEO](https://youtu.be/)
+> **Vídeo de demonstração:** [assistir no Google Drive](https://drive.google.com/drive/folders/14aCUSU7-4gZy0rjMGIwXX-_DyLHTU1Qi?usp=sharing)
 
 Sistema de chamados de TI feito em **Python + FastAPI**, **PostgreSQL**, **Redis** e **Nginx**. A versão original era um **monólito**
 (uma aplicação, um banco e uma implantação). Esta versão separa o sistema em **microsserviços**,
